@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#143b3d">
+<title>纪元 1800 · 农牧布局对比</title>
+<style>
+*{box-sizing:border-box}
+:root{--navy:#143a3c;--deep:#193c3d;--brass:#c69854;--rule:#d2ba8c;--ink:#233d3e;--small:#796141;--paper:#f8f1df;--serif:Georgia,"Songti SC",SimSun,serif}
+body{margin:0;background:#f0e6cb;color:var(--ink);font:14px/1.5 "Microsoft YaHei UI","Microsoft YaHei",sans-serif;height:100dvh;display:flex;flex-direction:column}
+button,select,input{font:inherit;color:inherit}
+button{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;border:1px solid var(--rule);padding:6px 12px;border-radius:3px;background:#fffbef;white-space:nowrap}
+button:hover{background:#f6e7c3;border-color:#b0884c}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #b5742c;outline-offset:-2px}
+button svg,label svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none;flex-shrink:0}
+header{height:70px;padding:0 24px;color:#f9eac5;background:linear-gradient(110deg,#112d34,#19474a 72%,#143133);border-bottom:3px double #c49a55;display:flex;align-items:center;gap:16px;flex:none}
+header img{height:50px;width:50px}
+header strong{font:700 23px Georgia;letter-spacing:2px;color:#fee0a5;text-shadow:1px 2px #071719}
+header h1{border-left:1px solid #c49a5599;margin:0;padding-left:20px;font:700 21px var(--serif);letter-spacing:2px}
+header button{background:none;color:#f3dbac;border-color:#b69760; margin-left:auto;font-size:13px}
+header button:hover{background:#4d6054}
+main{display:grid;grid-template-columns:clamp(240px,19.5vw,306px) minmax(0,1fr);flex:1;min-height:0}
+aside{min-height:0;display:flex;flex-direction:column;border-right:1px solid #baa273;background:#faf4e5}
+.cap,.title,.row,.controls,.bar,.actions,footer,.meta,.legend,.tag{display:flex;align-items:center;gap:10px}
+.cap{justify-content:space-between;padding:17px 17px 9px}
+.cap b{font:700 18px var(--serif);letter-spacing:1px}
+small,#count{font-size:12px;color:var(--small)}
+.search{display:flex;align-items:center;gap:7px;border:1px solid var(--rule);background:#fffdf5;color:#8c754e;padding:7px 10px;border-radius:3px;margin:0 14px 9px}
+input{min-width:0;width:100%;padding:0;border:0;background:none;color:var(--ink);font-size:13px}
+aside select{margin:0 14px 12px;padding:7px 6px;border-radius:3px;background:#fffaf0;border:1px solid var(--rule);font-size:13px}
+nav{flex:1;overflow:auto;border-top:1px solid var(--rule);padding:5px;scrollbar-width:thin;scrollbar-color:#cfbd91 transparent}
+nav button{display:flex;width:100%;padding:8px 10px;gap:12px;justify-content:start;text-align:left;background:transparent;border-color:transparent;border-bottom-color:#e5d9ba;font-size:14px}
+nav img{width:37px;height:37px;object-fit:contain}
+nav span{min-width:0;display:block;text-overflow:ellipsis;overflow:hidden}
+nav small{display:block;text-overflow:ellipsis;overflow:hidden}
+nav .on,.controls button.on,.primary{color:#fff6d8;background:#1a5251;border-color:#ae874c;box-shadow:inset 0 0 0 1px #1a5251,inset 0 0 0 2px #b6ba9277}
+nav .on small{color:#eddaaa}
+nav p{margin:16px;color:var(--small)}
+section{min-width:0;overflow:auto;padding:18px 20px 14px;display:flex;flex-direction:column;background:linear-gradient(125deg,#f8f2df,#e7d9ba)}
+.bar{justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:12px}
+.title img{width:54px;height:54px;object-fit:contain}
+.title h2,h3,p{margin:0}
+.title h2{font:700 25px var(--serif);letter-spacing:2px}
+.title small{display:block;margin-top:5px}
+.controls{gap:7px;flex-wrap:wrap}
+.controls button{font-size:13px;padding:7px 10px}
+.row{gap:0}
+.row button{border-radius:0;margin-left:-1px}
+.row button:first-child{border-radius:4px 0 0 4px}
+.row button:last-child{border-radius:0 4px 4px 0}
+.primary:hover{background:#246767;color:white}
+#drawings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;flex:1 0 auto;align-content:start}
+article{display:flex;flex-direction:column;min-width:0;border:1px solid #bb9b67;padding:0 13px;background:#fffbf0;border-radius:4px;box-shadow:0 2px 5px #63471d17}
+.meta{min-height:55px;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:9px 0}
+.meta h3{font:700 18px var(--serif)}
+.tag{gap:8px}
+.turn{font:700 13px Georgia;color:#8b5422;border:1px solid #d2b179;background:#f2e6c7;padding:3px 6px;border-radius:2px}
+.actions{gap:5px}
+.actions button{font-size:12px;min-height:30px;padding:5px 8px}
+.actions button svg{width:14px;height:14px}
+.actions .expand{padding:5px 7px}
+.art{width:100%;min-width:0;height:min(45vw,calc(100dvh - 353px));min-height:295px;background:#fff;border:1px solid #d8c9ac;display:flex;padding:8px;cursor:zoom-in;position:relative;align-items:center;justify-content:center;overflow:hidden}
+.art:hover{background:#fff;border-color:#ab8040}
+.art canvas{display:block;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
+article footer{gap:8px;justify-content:space-around;font-size:12px;color:var(--small);min-height:59px;padding:9px 0}
+article footer span{text-align:center;flex:1}
+article footer span+span{border-left:1px solid #dfd0ae}
+article footer b{display:block;font:700 21px Georgia;color:#193e40}
+.legend{padding:14px 0 7px;flex-wrap:wrap;gap:18px}
+.single{display:inline-flex;flex:none;border-radius:4px;cursor:pointer}
+.single:hover{box-shadow:0 0 0 2px #b98745;background:#fff4d6}
+.legend span{display:flex;align-items:center;gap:6px;color:#4c503f;font-size:13px}
+.legend img{width:25px;height:25px;object-fit:contain}
+.legend i{width:19px;height:19px;background:repeating-linear-gradient(90deg,#3e3c39 0 1px,transparent 1px 9px),repeating-linear-gradient(0deg,#3e3c39 0 1px,#a9a9a9 1px 9px);border:1px solid #363636}
+#note{font-size:12px;color:var(--small);line-height:1.75}
+dialog{padding:0;border:1px solid #b9965e;max-width:95vw;max-height:95dvh;border-radius:5px;background:var(--paper);color:var(--ink)}
+dialog::backdrop{background:#081f26c9}
+dialog .meta{padding:12px 18px;border-bottom:1px solid var(--rule)}
+dialog p{padding:10px 20px}
+#large{width:95vw;height:95dvh;overflow:hidden}
+#large[open]{display:flex;flex-direction:column}
+#sheet{background:white;flex:1;overflow:auto;min-height:0}
+#sheet canvas{display:block;object-fit:contain;width:100%;height:100%;padding:10px}
+#sheet.full canvas{width:auto;height:auto;margin:auto}
+#info{width:580px;padding-bottom:10px}
+@media(min-width:1800px){.art{height:min(39.5vw,calc(100dvh - 370px))}}
+@media(max-width:1160px){section{padding:12px}.bar{gap:8px}.title img{width:40px;height:40px}.title h2{font-size:22px}.controls button{padding:6px 8px;font-size:12px}.art{height:min(37vw,calc(100dvh - 375px));min-height:265px}article{padding:0 8px}#drawings{gap:10px}}
+@media(max-width:940px){.actions button svg:not(.expand svg){display:none}.actions button{padding:4px 6px}article footer b{font-size:17px}.meta h3{font-size:16px}.tag{gap:4px}article footer{gap:2px}.legend{gap:10px}}
+@media(max-width:800px){body{height:auto;min-height:100dvh}header{padding:0 12px;height:60px;gap:9px}header strong{font-size:17px;letter-spacing:1px}header img{width:34px;height:34px}header h1{padding-left:10px;font-size:16px}main{display:block}aside{display:grid;grid-template-columns:1fr auto}.cap{display:none}.search{margin:10px 5px 8px 12px}aside select{margin:10px 12px 8px 3px}nav{grid-column:1/-1;display:flex;overflow:auto;gap:4px}nav img{width:28px;height:28px}nav button{width:auto;min-width:122px;padding:6px;gap:5px}nav small{max-width:94px}.controls{gap:5px}.controls button{font-size:12px;padding:5px 7px}.bar{margin-bottom:10px}.art{height:40vw}.actions button{min-height:29px}.title{margin-top:2px}#large .meta{padding:8px}}
+@media(max-width:620px){#drawings{grid-template-columns:1fr}.art{height:calc(100vw - 44px)}header button{font-size:0;gap:0;padding:8px}.turn{font-size:12px}.title h2{font-size:21px}.controls button{font-size:12px;gap:3px}.controls button svg{width:14px}.legend{flex-wrap:wrap;gap:10px}.actions button{font-size:12px;padding:5px 9px}.tag{gap:7px}.title small{font-size:11px}article footer b{font-size:20px}.meta h3{font-size:17px}.legend img{width:23px;height:23px}}
+#modules{gap:6px}
+#modules img{width:23px;height:23px;object-fit:contain}
+#modules button{border-radius:3px;padding:4px 8px}
+#modules button::after{content:'＋';font-weight:bold;opacity:.68}
+#modules button.on::after{content:'✓';opacity:1;color:#f1cc7d}
+#zoomModes[hidden]{display:none}
+.supply{border-top:1px solid #e5d4ad;display:flex;justify-content:center;align-items:center;gap:10px;color:#72583e;min-height:35px;font-size:12px;flex-wrap:wrap;padding:4px 0}
+.supply span{display:inline-flex;align-items:center;gap:3px}
+.supply img{width:21px;height:21px;object-fit:contain}
+.art{height:min(41vw,calc(100dvh - 401px))}
+.art .mark{position:absolute;bottom:4px;left:5px;padding:1px 6px;font-size:11px;color:#615139;background:#fffdf6e6;border:1px solid #ded3bb;border-radius:2px}
+.art .mark[hidden]{display:none}
+.legend{gap:14px}
+@media(max-width:1100px){.art{height:min(35vw,calc(100dvh - 398px))}}
+@media(max-width:620px){.art{height:calc(100vw - 48px)}.supply{gap:6px}}
+/* DESK */
+</style>
+</head>
+<body>
+<header><img alt="" src="ANNO_SEAL"><strong>ANNO 1800</strong><h1>农牧布局对比</h1><button id="help" aria-label="读图说明">读图说明</button></header>
+<main>
+<aside>
+ <div class="cap"><b>农牧目录</b><span id="count"></span></div>
+ <label class="search"><span id="lens"></span><input id="query" type="search" placeholder="搜索作物、牧场或编号" aria-label="搜索作物、牧场或编号"></label>
+ <select id="region" aria-label="筛选生产区域"><option value="">全部区域</option><option>旧世界</option><option>新世界</option><option>安贝沙</option><option>北极</option></select>
+ <select id="tier" aria-label="按居民阶级筛选"><option value="">全部阶级 · 含上游产业</option></select>
+ <nav aria-label="农牧目录"></nav>
+</aside>
+<section>
+ <div class="bar">
+  <div class="title" id="title"></div>
+  <div class="controls">
+   <div class="row" id="modules"></div>
+   <div class="row" id="zoomModes"><button data-view="full">全图</button><button data-view="core">核心区</button></div>
+   <button id="radius" aria-pressed="false">范围</button><button id="serial" aria-pressed="false">编号</button>
+  </div>
+ </div>
+ <div id="drawings"></div>
+ <div class="legend" id="legend"></div>
+ <div id="note"></div>
+</section>
+</main>
+<dialog id="large"><div class="meta"><h3 id="heading"></h3><div class="actions"><button id="scale">原图大小</button><button id="saveLarge" class="primary">导出 PNG</button><button data-close>关闭</button></div></div><div id="sheet"></div></dialog>
+<dialog id="info"><div class="meta"><h3>读图与导出</h3><button data-close>关闭</button></div>
+<p>图册收录 29 个农田条目（含 8 个庄园配方）和 10 个牧场条目。↑ ↓ 换图，按 / 搜索，按阶级筛选时包含上游产业，也可以搜索“庄园”“牧场”或“农田”。点图放大，点图例下载透明图标。</p>
+<p>农田按底色分组，绿色为拖拉机车库，青色为肥料筒仓。牧场同色的主楼、围栏和饲料筒仓配套使用。筒仓角标表示所需物资。灰格是道路，蓝格是灌渠。</p>
+<p>对称图的主楼、模块、田地、围栏、仓库及道路绕工会或北极小屋旋转 180° 后重合，风车图为 90°。色块用于分组，不计入旋转检查。选“核心区”可暂时隐藏田地和灌渠。PNG 保存当前视图，.ad 始终导出完整布局，每格农田可单独编辑。</p>
+<p>图中按未装物品的基础需要计算，未模拟地形、肥沃度、实际供水、运力和供暖。燃料站、铁路及庄园按岛形外接。主图册可配物品、选建及保存。美洲鸵、药草和兰花使用本地 AssetViewer 补图，旧版 Designer 可能需添加随包图标。筒仓角标仅在本页、主图册的 AD 画风及 PNG 中显示。</p></dialog>
+<script>/* RUNTIME */</script>
+</body>
+</html>

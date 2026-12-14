@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17383c">
+<title>纪元 1800 · 工会布局图册</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="atlas.css">
+<link rel="preload" as="image" href="data/art/harbour.png">
+<link rel="icon" href="seal.svg" type="image/svg+xml">
+</head>
+<body>
+<header>
+ <button class="brand" data-act="home" aria-label="返回首页"><img src="seal.svg" alt=""><span><strong>ANNO <span>1800</span></strong><small>纪元 · 布局管理系统</small></span></button>
+ <nav aria-label="图册栏目">
+  <button data-nav="home" class="on" data-icon="home">总览</button>
+  <button data-nav="atlas" data-icon="map">布局图册</button>
+  <button data-nav="tiers" data-icon="people">阶级需求</button>
+  <button data-nav="local" data-icon="album">本地藏图</button>
+  <button data-nav="mine" data-icon="star">我的方案</button>
+ </nav>
+ <div class="head-actions">
+  <button class="import" data-act="import" data-icon="upload">导入 .ad</button>
+  <button data-act="help" class="icon" data-icon="book" title="图册说明与来源" aria-label="图册说明与来源"></button>
+ </div>
+</header>
+<section id="home" aria-label="工会布局图册总览"></section>
+<main id="work" hidden>
+ <aside class="paper left">
+  <div id="filters"></div>
+  <div id="list" aria-label="布局列表"></div>
+  <div id="catalog-foot"></div>
+ </aside>
+ <section id="board" class="paper">
+  <div id="board-head"></div>
+  <div id="drawing">
+   <canvas id="chart" tabindex="0" aria-label="方格布局图，滚轮缩放，拖动平移，双击复位"></canvas>
+   <div class="corner nw"></div><div class="corner ne"></div><div class="corner sw"></div><div class="corner se"></div>
+   <div id="tools"></div>
+   <div id="hint" hidden></div>
+   <div id="zoom"></div>
+  </div>
+  <div id="legend"></div>
+ </section>
+ <aside id="inspector" class="paper right"></aside>
+</main>
+<section id="other" hidden></section>
+<dialog id="dialog"></dialog>
+<div id="toast" role="status" hidden></div>
+<input id="files" hidden type="file" multiple accept=".ad,.json">
+<noscript>请用启用了 JavaScript 的浏览器打开图册。</noscript>
+<script src="data/CATALOG.js"></script><script src="data/PICTURES.js"></script><script src="data/LOCAL_AD.js"></script>
+<script src="data/DESIGNER.js"></script><script src="data/ROTATIONS.js"></script>
+<script src="data/PASTURES.js"></script><script src="engine.js"></script><script src="farm.js"></script><script src="designer.js"></script><script src="model.js"></script><script src="examples.js"></script><script src="paint.js"></script><script src="save.js"></script><script src="home.js"></script><script src="app.js"></script>
+</body>
+</html>

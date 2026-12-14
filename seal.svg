@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-54 -54 108 108">
+<defs><linearGradient id="gold" x1="0" x2="0.8" y2="1"><stop stop-color="#ffecb0"/><stop offset=".6" stop-color="#c59c56"/><stop offset="1" stop-color="#f9df98"/></linearGradient>
+<g id="needle"><path d="M0 -52L9 -9L0 0L-9 -9Z" fill="#f9dfa1" stroke="#d6b477"/><path d="M0 -52L9 -9L0 0" fill="#92642d"/></g>
+<g id="rose"><use href="#needle"/><use href="#needle" transform="rotate(90)"/><use href="#needle" transform="rotate(180)"/><use href="#needle" transform="rotate(270)"/></g></defs>
+<circle r="43" fill="#173638" stroke="url(#gold)" stroke-width="2"/><circle r="39" stroke="#e6c481" stroke-dasharray="1 4.1" stroke-width="4" fill="none"/><circle r="32" stroke="#d6b477" fill="none"/>
+<use href="#rose" transform="scale(.77) rotate(45)"/><use href="#rose"/>
+<circle r="9" stroke="#fcdf94" fill="#185154" stroke-width="2"/><circle r="4" fill="url(#gold)"/></svg>

@@ -1,0 +1,19 @@
+# Personal layouts, game texts, art, executables and verification output stay local.
+/图纸全集/
+/验证/
+/data/*
+!/data/ROTATIONS.js
+!/data/PASTURES.js
+/tools/build/
+*.exe
+*.zip
+*.ad
+*.dll
+*.pdb
+*.pyc
+__pycache__/
+node_modules/
+.env*
+.vscode/
+.DS_Store
+Thumbs.db

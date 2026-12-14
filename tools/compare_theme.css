@@ -1,0 +1,25 @@
+/* Embedded for standalone use and the desktop viewer. */
+:root{--serif:"Noto Serif SC","STZhongsong",SimSun,serif;--paper:#fbf5e5;--ink:#1d3942;--navy:#102f3a;--rule:#ceba92}
+header{height:76px;background:linear-gradient(90deg,#0a232ffa 2%,#0e303aec 25%,#102a33a6 70%,#0b222efa),url(ANNO_BANNER) 50% 53%/cover;border-bottom:1px solid #edcc85;box-shadow:0 2px #85693a,0 4px 12px #10252d38;position:relative;z-index:2}
+header h1{font-size:22px;color:#ffedbf}
+header strong{font-family:"Baskerville Old Face",Georgia,serif;font-weight:500;font-size:25px}
+aside{background:linear-gradient(110deg,#fffaf0,#f7f0dc)}
+aside select{background-color:#fffdf5;padding:8px 9px;margin-bottom:8px}
+#tier{margin-bottom:13px}
+.cap{padding-block:19px 12px}
+nav{scrollbar-width:thin;padding:5px 7px}
+nav img,.legend img,.title img{filter:drop-shadow(0 2px 1px #35281835)}
+nav button{border-radius:4px}
+nav .on,.controls button.on,.primary{background:linear-gradient(125deg,#24565c,#123440);border-color:#1d454e;box-shadow:inset 0 0 0 1px #123942,inset 0 0 0 2px #d4b77491}
+section{background:radial-gradient(ellipse at 30% 28%,#fffbed,#f1e6ca 81%,#e7d5ae)}
+article{border-radius:5px;border-color:#baa073;background:#fffaf0;box-shadow:0 2px 4px #3e352023,0 9px 22px #6446140d,inset 0 0 0 3px #fffdf8,inset 0 0 0 4px #cfb89066}
+.meta h3{font-size:18px;letter-spacing:1px}
+article footer b{font:600 21px Georgia;color:#163b43}
+.title h2{font-size:25px}
+.legend{border-top:1px solid #c9ac78aa;margin-top:14px;padding-top:10px}
+#note{color:#755d3c}
+body.noHits section>*{display:none!important}
+body.noHits section:after{content:"未找到匹配图纸，请调整阶级、区域或关键词。";margin:auto;color:var(--small)}
+@media(max-height:820px){header{height:64px}.legend{margin-top:8px;padding-top:7px}section{padding-block:12px}.meta{min-height:51px}.bar{margin-bottom:10px}article footer{min-height:54px}}
+@media(max-width:950px){.meta h3{font-size:16px}article footer b{font-size:17px}}
+@media(max-width:800px){header{height:62px}header strong{font-size:16px}header h1{font-size:16px}aside{grid-template-columns:1fr 1fr}.search{grid-column:1/-1;margin:10px 12px 6px}aside select,#tier{margin:0 12px 8px 3px;min-width:0}#region{margin:0 3px 8px 12px}body.noHits section{min-height:48vh}}
