@@ -32,6 +32,8 @@ if (!$ReuseBundle) {
             if ($LASTEXITCODE -ne 0) { throw "资源检查失败 $task" }
         }
     } finally { $env:NODE_PATH = $envBefore }
+    & $python -X utf8 (Join-Path $PSScriptRoot 'localize.py')
+    if ($LASTEXITCODE -ne 0) { throw '多语言数据生成失败' }
     & $python -X utf8 (Join-Path $PSScriptRoot 'desktop_bundle.py')
     if ($LASTEXITCODE -ne 0) { throw '资源包生成失败' }
 }

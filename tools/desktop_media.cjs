@@ -7,7 +7,7 @@ globalThis.window=globalThis;
 require('../data/CATALOG.js');
 sharp.cache(false);sharp.concurrency(3);
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
-const base=fs.realpathSync(path.resolve(root,'../布局'))+path.sep;
+const base=CATALOG.gallery.length?fs.realpathSync(path.resolve(root,'../布局'))+path.sep:null;
 const tasks=[];
 for(const name of fs.readdirSync(path.join(root,'data/art'))){
  if(!/^[a-z]+\.png$/.test(name))continue;
@@ -16,7 +16,7 @@ for(const name of fs.readdirSync(path.join(root,'data/art'))){
 tasks.push({src:path.join(root,'data/Voyage.jpg'),dest:'Voyage.webp',quality:82});
 for(const [i,[,,file]] of CATALOG.gallery.entries()){
  const src=fs.realpathSync(path.join(root,'..',file));
- assert(src.startsWith(base)&&/\.(jpg|jpeg|png)$/i.test(file));
+ assert(src.startsWith(base)&&/\.(jpg|jpeg|png|webp)$/i.test(file));
  tasks.push({src,dest:'refs/'+String(i).padStart(3,'0')+'.webp',file,quality:80,limit:1440});
 }
 const info=path.join(out,'index.json'),history=fs.existsSync(info)?JSON.parse(fs.readFileSync(info,'utf8')):{};

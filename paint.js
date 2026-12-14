@@ -19,7 +19,7 @@ const canvas=document.getElementById('chart'),hint=document.getElementById('hint
 let plan,diag,zoom=1,dx=0,dy=0,hover,drag,frame,transform,title,detail;
 const defaultLayers=()=>({grid:true,radius:true,icons:true,serial:false,designer:true});
 const layers=defaultLayers();
-const canStyle=p=>p.type==='本地图纸'||['工厂','农田','牧场'].includes(N[p.focus]?.kind);
+const canStyle=p=>p.grove||p.shore||p.type==='本地图纸'||['工厂','农田','牧场'].includes(N[p.focus]?.kind);
 const isDesigner=(p,settings=layers)=>canStyle(p)&&settings.designer;
 const swatch=(p,role)=>isDesigner(p)?DesignerArt.fill(p,p.b.find(b=>b.role===role)||{role}):role==='road'?'#e5ca91':colors[role==='main'&&N[p.focus]?.kind==='住宅'?'house':role][1];
 function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(!canvas.closest('[hidden]')&&plan)render()})}
@@ -146,6 +146,7 @@ function render(target=canvas,W=target.clientWidth,H=target.clientHeight,exp=fal
   circle(h,h.rad,null,'#155269',1.85*f,[8*f,4*f]);
  }
  }
+ if(!isDesigner(plan,layers))DesignerArt.reserves(c,plan,{x0,y0,u,hover:exp?null:hover});
  for(const k of diag.overlap){const [a,b]=pos(k);c.fillStyle='#dd372aa0';c.fillRect(X(a),Y(b),u,u)}
  if(layers.grid&&r.w<400&&r.h<400){
   c.fillStyle='#685739';c.textAlign='center';c.textBaseline='middle';c.font=fs+'px Georgia';
@@ -156,9 +157,9 @@ function render(target=canvas,W=target.clientWidth,H=target.clientHeight,exp=fal
  if(exp){
   c.fillStyle='#153a3d';c.fillRect(0,0,W,bh);c.fillRect(0,H-foot,W,foot);
   c.fillStyle='#f9e7ba';c.textAlign='left';c.textBaseline='middle';
-  c.font='bold 56px "SimSun",serif';c.fillText(title,65,76,W-520);
+  c.font='bold 56px "SimSun",serif';c.fillText(L10n.text(title),65,76,W-520);
   c.font='38px Georgia';c.textAlign='right';c.fillText('ANNO  ·  1800',W-65,76);
-  c.font='30px "Microsoft YaHei"';c.textAlign='left';c.fillText(detail,52,H-foot/2,W-110)
+  c.font='30px "Microsoft YaHei"';c.textAlign='left';c.fillText(L10n.text(detail),52,H-foot/2,W-110)
  }
 }
 async function png(){
@@ -184,11 +185,11 @@ canvas.onpointermove=e=>{
  if(drag){dx=e.clientX-drag[0];dy=e.clientY-drag[1];schedule();return}
  if(!transform)return;
  const {x0,y0,u,r}=transform,i=Math.floor((e.offsetX-x0)/u),j=Math.floor((e.offsetY-y0)/u);
- const b=plan.b.find(a=>has(a,i,j));
+ const b=plan.b.find(a=>has(a,i,j))||plan.gaps?.find(g=>g.x===i&&g.y===j)&&{label:'预留林地',w:1,h:1,group:plan.gaps.find(g=>g.x===i&&g.y===j).group};
  if(b!==hover){hover=b;schedule()}
  if(!b&&!plan.roads.has(key(i,j))){hint.hidden=true;return}
  const h=plan.b.find(x=>x.role==='hub');
- hint.textContent=(plan.farm&&b?.group?'第 '+b.group+' 组 · ':'')+(b?(b.label||(b.id==='rail'?'铁轨':name(b.id)))+' · '+b.w+'×'+b.h:'道路')+'   ('+(i-r.x+1)+', '+(j-r.y+1)+')'+(b&&b.role==='main'&&h?'  距圆心 '+A.dist(b,h).toFixed(1)+' 格':'');
+ hint.textContent=((plan.farm||plan.grove)&&b?.group?'第 '+b.group+' 组 · ':'')+(b?(b.label||(b.id==='rail'?'铁轨':name(b.id)))+' · '+b.w+'×'+b.h:'道路')+'   ('+(i-r.x+1)+', '+(j-r.y+1)+')'+(b&&b.role==='main'&&h?'  距圆心 '+A.dist(b,h).toFixed(1)+' 格':'');
  hint.hidden=false;hint.style.left=Math.max(5,Math.min(e.offsetX+14,canvas.clientWidth-hint.offsetWidth-8))+'px';hint.style.top=(e.offsetY>canvas.clientHeight-60?e.offsetY-45:e.offsetY+16)+'px'
 };
 new ResizeObserver(schedule).observe(canvas);
@@ -207,7 +208,7 @@ function defaultSheet(id){
  const a=A.estimate(n,p,picks.map(g=>A.cards[g]));
  const header=n.r+'   /   '+name(id)+(n.out.length?'  ·  '+A.title(n):'');
  const rate=a.output.length?'产出约 '+A.numeric(a.output[0][1])+' 吨/分'+(n.kind==='油气'?'（单点）':''):'';
- const sub=[p.type,d.rect.w+' × '+d.rect.h+' 格',d.count+' 座主体',d.wh?d.wh+' 座仓库':'',d.covered!==null?'圈内 '+d.covered+'/'+d.count:'',rate,n.estimate?'占位示意':''].filter(Boolean).join('   ·   ');
+ const sub=[p.type,d.rect.w+' × '+d.rect.h+' 格',d.count+' 座主体',d.wh?d.wh+' 座仓库':'',d.covered!==null?'圈内 '+d.covered+'/'+d.count:'',rate,p.grove===80?'宫殿第四槽 + 干燥性林地套装':p.grove?'森林密度 -60%':p.shore?'↑ 岸侧接路　↓ 向海':'',n.estimate?'占位示意':''].filter(Boolean).join('   ·   ');
  return archiveCanvas({plan:p,diag:d,title:header,detail:sub,layers:defaultLayers()})
 }
 window.Painter={attach,reset,png,archive,defaultSheet,schedule,layers,colors,canStyle,isDesigner,swatch,zoom:f=>scale(zoom*f)};

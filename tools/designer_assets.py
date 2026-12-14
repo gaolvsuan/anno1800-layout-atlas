@@ -19,27 +19,28 @@ farm_assets={n.get(k) for n in farm_nodes for k in ('id','field','silo','fert') 
 crop_ids={n['id'] for n in farm_nodes if n['kind']=='农田'}
 crop_fields={n['field'] for n in farm_nodes if n['kind']=='农田'}
 source=root/'验证'/'工业排布试排-252张.zip'
-variants={}
-with ZipFile(source) as z:
-    for path in z.namelist():
-        if not path.endswith('.ad'):continue
-        folder,region,base=path.split('/')
-        node=base.split(' ')[0]
-        t={'中心对称':'center','四叶风车':'wind'}[folder]
-        assert node in factories and factories[node]['r']==region
-        a=json.loads(z.read(path))
-        parts=[];roads=[]
-        for o in a['Objects']:
-            x,y=map(int,o['Position'].split(','))
-            w,h=map(int,o['Size'].split(','))
-            if o['Road']:
-                assert w==h==1
-                roads.extend([x,y])
-                continue
-            role=1 if o['Template']=='Warehouse' else 2 if o.get('Radius')==15 and w==h==4 and ('Guild_house'==o['Identifier'] or o.get('Label','').startswith('112678')) else 0
-            parts.append([role,x,y,w,h])
-        assert sum(b[0]==2 for b in parts)==1 and sum(b[0]==1 for b in parts)>=2
-        variants.setdefault(node,{})[t]=[parts,roads]
+variants=read('ROTATIONS') if not source.exists() else {}
+if source.exists():
+    with ZipFile(source) as z:
+        for path in z.namelist():
+            if not path.endswith('.ad'):continue
+            folder,region,base=path.split('/')
+            node=base.split(' ')[0]
+            t={'中心对称':'center','四叶风车':'wind'}[folder]
+            assert node in factories and factories[node]['r']==region
+            a=json.loads(z.read(path))
+            parts=[];roads=[]
+            for o in a['Objects']:
+                x,y=map(int,o['Position'].split(','))
+                w,h=map(int,o['Size'].split(','))
+                if o['Road']:
+                    assert w==h==1
+                    roads.extend([x,y])
+                    continue
+                role=1 if o['Template']=='Warehouse' else 2 if o.get('Radius')==15 and w==h==4 and ('Guild_house'==o['Identifier'] or o.get('Label','').startswith('112678')) else 0
+                parts.append([role,x,y,w,h])
+            assert sum(b[0]==2 for b in parts)==1 and sum(b[0]==1 for b in parts)>=2
+            variants.setdefault(node,{})[t]=[parts,roads]
 assert set(variants)==set(factories) and all(len(v)==2 for v in variants.values())
 write('ROTATIONS',variants)
 # Keep the real file name, including capitalization. Missing New World icons live in the user's AssetViewer.

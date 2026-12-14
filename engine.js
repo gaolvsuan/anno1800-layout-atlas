@@ -28,7 +28,7 @@ const around=b=>{
 function bounds(p,rings=false){
  let x=Infinity,y=Infinity,X=-Infinity,Y=-Infinity;
  function inc(a,b,w=1,h=1){x=Math.min(x,a);y=Math.min(y,b);X=Math.max(X,a+w);Y=Math.max(Y,b+h)}
- for(const b of p.b){inc(b.x,b.y,b.w,b.h);if(rings&&b.role==='hub')inc(cx(b)-b.rad,cy(b)-b.rad,b.rad*2,b.rad*2)}
+ for(const b of p.b){inc(b.x,b.y,b.w,b.h+(b.front||0));if(rings&&b.role==='hub')inc(cx(b)-b.rad,cy(b)-b.rad,b.rad*2,b.rad*2)}
  for(const point of p.roads)inc(...pos(point));
  if(x===Infinity)return {x:-5,y:-5,w:10,h:10};
  return {x,y,w:X-x,h:Y-y};
@@ -65,10 +65,11 @@ function parseAD(doc){
   if(token==='hacienda universal farm blank'&&a.Icon)id=nodes.find(n=>n.hacienda&&n.kind==='农田'&&root.DESIGNER?.index[n.id]===a.Icon)?.id||id;
   if(typeof a.Label==='string'&&Object.hasOwn(B,a.Label.split(' · ')[0]))id=a.Label.split(' · ')[0];
   const role=hubType[id]?'hub':a.Template==='Warehouse'?'wh':/Institution/.test(a.Template)?'fire':id==='canal'?'canal':id==='114751'?'service':/Farmfield|FactoryModuleElectric/.test(a.Template)||['8026','5464','5815'].includes(id)?(w===1&&h===1?'field':'pen'):N[id]?.kind==='农场模块'||/BuffFactoryModule/.test(a.Template)?'module':id==='24768'?'service':'main';
+  const front=a.Direction==='Down'?Math.max(0,Math.min(60,Number(a.BlockedAreaLength)||0)):0;
   const rgb=a.Color&&[a.Color.R,a.Color.G,a.Color.B];
   const originalColor=rgb&&rgb.every(v=>Number.isInteger(v)&&v>=0&&v<256)?'#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join(''):'';
   const originalIcon=typeof a.Icon==='string'?a.Icon.slice(0,128):'';
-  put(id,x,y,role,w,h,{originalColor,originalIcon,rad:Math.min(100,Math.max(0,+a.Radius||B[id]?.rad||0)),label:id==='unknown'?String(a.Label||a.Identifier||'自定义建筑').slice(0,90):''});
+  put(id,x,y,role,w,h,{originalColor,originalIcon,front,rad:Math.min(100,Math.max(0,+a.Radius||B[id]?.rad||0)),label:id==='unknown'?String(a.Label||a.Identifier||'自定义建筑').slice(0,90):''});
  }
  const b=bounds(p);if(b.w>3000||b.h>3000)throw Error('图纸跨度超过 3000 格');
  p.focus=p.b.find(o=>o.role==='main')?.id||'';
@@ -94,6 +95,26 @@ function diagnostics(p){
   }
  }
  for(const b of p.b.filter(o=>o.role==='wh'))for(const k of around(b))if(roads.has(k))wh.add(roads.get(k));
+ if(p.shore){
+  const s=shoreSize(N[p.focus]);
+  for(const b of mains){
+   if(b.w!==s.w||b.h!==s.h||b.y!==p.water||b.direction!=='Down'||b.front!==s.front)issues.push('海岸朝向或净空错误');
+   if(!Array.from({length:b.w},(_,i)=>key(b.x+i,b.y-1)).some(k=>wh.has(roads.get(k))))issues.push('岸侧未接仓库')
+  }
+ }
+ for(const b of mains.filter(z=>z.front)){
+  let blocked=false;
+  for(let i=b.x;i<b.x+b.w;i++)for(let j=b.y+b.h;j<b.y+b.h+b.front;j++)if(occ.has(key(i,j))||roads.has(key(i,j)))blocked=true;
+  if(blocked)issues.push('前方水面被占用')
+ }
+ if(p.grove){
+  const reserved=new Set();
+  for(const b of mains){
+   const tile=p.gaps.find(z=>z.group===b.group),k=tile&&key(tile.x,tile.y);
+   if(!tile||reserved.has(k)||occ.has(k)||roads.has(k)||Math.hypot(tile.x+.5-cx(b),tile.y+.5-cy(b))>N[p.focus].forest)issues.push('林地预留格无效');
+   reserved.add(k)
+  }
+ }
  const skipped=p.skipRadius||!hubs.length;
  const covered=mains.filter(b=>hubs.some(h=>dist(b,h)<=h.rad+1e-6)).length;
  const linked=mains.filter(b=>around(b).some(k=>wh.size?wh.has(roads.get(k)):roads.has(k))).length;
@@ -269,8 +290,9 @@ function groupSheep(a,limit){
 function fieldPlan(n,mode,opts={}){
  const {p,put,hub,road,wh}=sheet(n),animal=n.kind==='牧场',advanced=mode==='dense';
  if(animal&&opts.field)return extendedPens(n,mode,opts.field);
- if(n.id==='1010267'&&advanced){
-  const a=structuredClone(imported.find(z=>z.name==='sheep').plan);
+ const sheep=n.id==='1010267'&&advanced&&imported.find(z=>z.name==='sheep');
+ if(sheep){
+  const a=structuredClone(sheep.plan);
   a.focus=n.id;a.type='筒仓羊场';a.base='sheep.ad';a.fields=3;a.boost=true;
   if(!groupSheep(a,n.limit))throw new Error('无法匹配本地羊圈');
   a.notes.push('沿用本地 sheep.ad 的风车形排列。每座羊场配 3 个羊圈和 1 座筒仓，外圈接仓库。');return a
@@ -323,22 +345,81 @@ function woodland(n,mode){
  p.forest=n.forest;p.type='林地留空';
  p.notes.push('虚线为采集范围，保留空地让树木生长。林区交叠、地形及道路会影响密度，产量为满林上限。');return p
 }
+// The straight shoreline is y=0. Access is at the top, clear water at the bottom.
+function shoreSize(n){
+ const b=B[n.id],beach=n.id==='6264';
+ return {w:beach?b.w:Math.min(b.w,b.h),h:beach?b.h:Math.max(b.w,b.h),front:b.clear||(n.id==='7919'?5:0)}
+}
 function coast(n,mode){
- const {p,put,hub,road,wh}=sheet(n),{w,h}=B[n.id],isPublic=n.kind==='海滩',arctic=n.r==='北极';
+ const {p,put,hub,road,wh}=sheet(n),{w,h,front}=shoreSize(n),isPublic=n.kind==='海滩',arctic=n.r==='北极';
  const hubID=arctic?AL:mode==='dense'?HM:TU;
- if(!isPublic)hub(hubID,-2,hubID===HM?0:-5);
- const gap=isPublic?0:hubID===HM?2:0;
- const num=isPublic?1:Math.max(1,Math.floor((Math.sqrt(B[hubID].rad**2-(h/2+3)**2)-gap+w/2)/w));
+ const centre=isPublic?null:hub(hubID,-2,hubID===HM?0:-5);
+ const gap=centre&&hubID===HM?2:0;
+ const room=centre?Math.sqrt(Math.max(0,centre.rad**2-(h/2-cy(centre))**2)):0;
+ const num=isPublic?1:Math.max(1,Math.floor((room-gap+w/2)/w));
  const edge=isPublic?Math.ceil(w/2):gap+num*w;
- if(isPublic)put(n.id,-Math.floor(w/2),0);
- else for(const t of [-1,1])for(let j=0;j<num;j++)put(n.id,t<0?-gap-(j+1)*w:gap+j*w,0);
- road(-edge,-1,edge,-1);p.water=0;
- wh(-Math.max(edge,8),-6);wh(Math.max(edge,8)-5,-6);
- if(edge<8)road(-8,-1,8,-1);
+ const place=x=>put(n.id,x,0,'main',w,h,{direction:'Down',front});
+ if(isPublic)place(-Math.floor(w/2));
+ else for(const t of [-1,1])for(let j=0;j<num;j++)place(t<0?-gap-(j+1)*w:gap+j*w);
+ const extent=Math.max(edge,arctic?12:8);
+ road(-extent,-1,extent,-1);p.water=0;p.shore=true;
+ wh(-extent,-6);wh(extent-5,-6);
  if(isPublic&&n.r==='旧世界')put('601326',-1,-3,'service');
  if(arctic)put('114751',3,-5,'service');
- p.type='直线海岸';p.notes.push('蓝色一侧朝海，沿岸横路接仓。按实际海岸线、港区边界和每座建筑的净空调整。');
- if(!arctic&&!isPublic)p.notes.push('港务与工会能装备的物品不同，切换排布可查看另一组适用卡。');return p
+ p.type='沿岸纵排';
+ p.notes.push('上方靠岸接路，下方朝海。每座沿岸宽 '+w+' 格，向海延伸 '+h+' 格。');
+ if(front)p.notes.push('每座前方另留 '+w+' × '+front+' 格水面。斜线区禁止铺路或建造。');
+ if(n.id==='7919')p.notes.push('鱿鱼养殖场按渔场预留净空，需在游戏中复核。');
+ if(!arctic&&!isPublic)p.notes.push('港务与工会能装备的物品不同，切换排布可查看另一组适用卡。');
+ return p
+}
+// One forest tile per building, reserved in fourfold rotation. The remaining
+// unused tiles are never filled with roads to force the displayed tree count.
+const groveProfiles={'1010266':80,'1010298':60,'1010558':60,'1345':60,'1418':60};
+const groveCards=['190858','190857','190739','190856'];
+const density={'190858':30,'190857':20,'190739':10,'190856':10};
+function grove(n){
+ const log=n.id==='1010266',template=log?'1010281':n.id==='1418'?'100451':'1010283';
+ const p=rotatedPlan(n,'wind',template),h=p.b.find(b=>b.role==='hub');
+ // Open one forest square on each side of the union while retaining all road links.
+ let ix=cx(h)-1,iy=cy(h)+2;
+ for(let j=0;j<4;j++){p.roads.delete(key(ix,iy));[ix,iy]=[cx(h)+cy(h)-iy-1,cy(h)-cx(h)+ix]}
+ const mains=p.b.filter(b=>b.role==='main'),used=new Set(p.roads);
+ for(const b of p.b)for(let x=b.x;x<b.x+b.w;x++)for(let y=b.y;y<b.y+b.h;y++)used.add(key(x,y));
+ const turn=(x,y,w=1,hgt=1)=>[cx(h)+cy(h)-y-hgt,cy(h)-cx(h)+x];
+ const r=bounds(p),orbits=[],seen=new Set();
+ for(const b of mains){
+  if(seen.has(b))continue;
+  let v=b;const group=[];
+  for(let t=0;t<4;t++){
+   seen.add(v);group.push(v);
+   const [x,y]=turn(v.x,v.y,v.w,v.h);
+   v=mains.find(q=>q.x===x&&q.y===y)
+  }
+  const choices=[];
+  for(let x=r.x;x<r.x+r.w;x++)for(let y=r.y;y<r.y+r.h;y++){
+   if(used.has(key(x,y)))continue;
+   const distance=Math.hypot(x+.5-cx(b),y+.5-cy(b));
+   if(distance>n.forest-.5)continue;
+   let a=x,z=y;const tiles=[];
+   for(let j=0;j<4;j++){tiles.push(key(a,z));[a,z]=turn(a,z)}
+   if(tiles.every(s=>!used.has(s)))choices.push({distance,tiles})
+  }
+  orbits.push({group,choices:choices.sort((a,b)=>a.distance-b.distance)})
+ }
+ let serial=0;p.gaps=[];
+ for(const o of orbits.sort((a,b)=>a.choices.length-b.choices.length)){
+  const best=o.choices.find(q=>q.tiles.every(s=>!used.has(s)));
+  if(!best)throw Error('林地无有效空格 '+n.id);
+  for(const [i,k] of best.tiles.entries()){
+   const [x,y]=pos(k);used.add(k);o.group[i].group=++serial;p.gaps.push({x,y,group:serial})
+  }
+ }
+ p.type='一格林地 · 四叶风车';p.grove=groveProfiles[n.id];p.notes=[
+  '绿色树标为每座主楼保留的一格林地。不要铺路或放装饰。主楼占地不变。',
+  log?'需要工会第四槽和本岛动物园的干燥性林地套装。':'三张减用地卡合计减少 60 个百分点。',
+  '先在游戏中核实林地可用率，再扩大规模。仓库不足时可在外侧补仓。'
+ ];return p
 }
 function special(n){
  const {p,put,hub,road,wh}=sheet(n),{w,h}=B[n.id],rig=n.kind==='油气';
@@ -420,8 +501,8 @@ function city(n,mode){
  p.notes.push(post?'邮局和邮筒按范围内居民产生当地信件。通过飞船送到同区域或跨区域的其他岛屿，分别成为区域或越洋信件。':n.hacienda?'庄园住宅须在庄园范围内。庄园按岛上人口扩展，低人口时从最内侧开始。':n.id==='601445'||n.kind==='餐饮商场'?'接入公交车站、停泊处和主路，按需补齐场馆与电力。不同配方使用同一座建筑。':'这是街区模块。按阶级需求另接公共设施与岛内干道，街道服务距离需在游戏中核对。');
  return p
 }
-function rotatedPlan(n,mode){
- const [rects,streets]=root.ROTATIONS[n.id][mode],{p,put}=sheet(n);
+function rotatedPlan(n,mode,template=n.id){
+ const [rects,streets]=root.ROTATIONS[template][mode],{p,put}=sheet(n);
  for(const [type,x,y,w,h] of rects){
   const id=[n.id,WH,hubFor(n)][type];
   put(id,x,y,['main','wh','hub'][type],w,h,type===2?{rad:B[id].rad}:{})
@@ -431,7 +512,7 @@ function rotatedPlan(n,mode){
  p.notes.push((mode==='wind'?'四翼绕中心每 90° 重合。':'两侧绕中心旋转 180° 重合。')+'从管理建筑开始铺路，再摆主厂和仓库。外围需另接岛内干道和相应公共服务。');
  return p
 }
-function plan(n,mode='dense',opts={}){
+function plan(n,mode=groveProfiles[n.id]?'grove':'dense',opts={}){
  let p;
  switch(n.kind){
  case '工厂':p=root.ROTATIONS?.[n.id]?.[mode]?rotatedPlan(n,mode):mill(n,mode);break;
@@ -445,7 +526,7 @@ function plan(n,mode='dense',opts={}){
   p.notes.push('肥料工作坊需在庄园范围内，周围牧场供应粪便。按仓库实际库存增减工作坊。');break
  }
  case '农田':case '牧场':p=mode==='center'||mode==='wind'?root.FarmKit.make(n,mode,opts):fieldPlan(n,mode,opts);break;
- case '林地':p=woodland(n,mode);break;
+ case '林地':p=mode==='grove'&&groveProfiles[n.id]?grove(n):woodland(n,mode);break;
  case '海岸':case '海滩':p=coast(n,mode);break;
  case '矿场':case '油气':case '河岸':case '燃料':case '能源水利':p=special(n);break;
  default:p=city(n,mode);
@@ -456,5 +537,5 @@ function plan(n,mode='dense',opts={}){
  if(n.estimate)p.notes.push('本地预设缺此尺寸，仅作位置示意。');
  return p
 }
-root.Atlas={N,B,L,cards,sources,tiers,TU,TH,AL,HM,WH,hubType,hubFor,ids,key,pos,name,title,fire,cx,cy,dist,has,touch,around,bounds,parseAD,diagnostics,plan,imported};
+root.Atlas={groveProfiles,groveCards,density,shoreSize,N,B,L,cards,sources,tiers,TU,TH,AL,HM,WH,hubType,hubFor,ids,key,pos,name,title,fire,cx,cy,dist,has,touch,around,bounds,parseAD,diagnostics,plan,imported};
 })(globalThis);

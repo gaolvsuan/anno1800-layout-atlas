@@ -28,7 +28,7 @@ tierMenu.addEventListener('change',filter);
 function list(reveal=false){
  const target=RESIDENTS.find(t=>t.id===tierMenu.value);
  const query=$('#query').value.trim().toLowerCase().split(/\s+/),reg=$('#region').value;
- visible=ordered.filter(row=>(!target||target.items.includes(row.id))&&(!reg||row.region===reg)&&query.every(q=>[row.product,row.region,row.building,row.id,row.dim.replace('×','x'),row.group].join(' ').toLowerCase().includes(q.replace(/[×*]/g,'x'))));
+ visible=ordered.filter(row=>(!target||target.items.includes(row.id))&&(!reg||row.region===reg)&&query.every(q=>[L10n.keywords(row),row.product,row.region,row.building,row.id,row.dim.replace('×','x'),row.group].join(' ').toLowerCase().includes(q.replace(/[×*]/g,'x'))));
  document.body.classList.toggle('noHits',!visible.length);
  const nav=$('nav');
  nav.innerHTML=visible.map(r=>`<button data-id="${r.id}" class="${r===current?'on':''}" aria-pressed="${r===current}">${picture(r.id)}<span><b>${r.product}</b><small>${r.region} · ${r.building}</small></span></button>`).join('')||'<p>没有匹配的产业</p>';
@@ -75,7 +75,7 @@ function blob(file,val){
  const link=document.createElement('a'),url=URL.createObjectURL(val);link.download=file;link.href=url;link.click();setTimeout(()=>URL.revokeObjectURL(url),15000)
 }
 function filename(row,m){
- return [row.region,row.building,row.product,names[m]].join(' · ').replace(/[\\/:*?"<>|]/g,'-')
+ return L10n.text([row.region,row.building,row.product,names[m]].join(' · ')).replace(/[\\/:*?"<>|]/g,'-')
 }
 async function exportCanvas(row,m,opts=options){
  return Art.sheet(document.createElement('canvas'),plan(row,m),{...opts,pixels:1900})

@@ -76,9 +76,10 @@ print('cards',len(cardmap))
 def tolocal(f):
     d=loadfile(f)
     return [f.stem,d]
-local=[tolocal(f) for f in sorted(AD.glob('*.ad'))]
+include_personal='--without-personal' not in sys.argv
+local=[tolocal(f) for f in sorted(AD.glob('*.ad'))] if include_personal else []
 gallery=[]
-for f in sorted((W/'布局').rglob('*')):
+for f in (sorted((W/'布局').rglob('*')) if include_personal else []):
     if f.suffix.lower() in ['.jpg','.png','.jpeg','.webp']:
         gallery.append([f.stem,f.relative_to(W/'布局').parts[0] if f.parent!=W/'布局' else '综合',f.relative_to(W).as_posix()])
 shutil.copyfile(V/'Voyage.jpg',OUT/'Voyage.jpg')

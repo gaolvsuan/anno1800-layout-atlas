@@ -9,7 +9,7 @@ package='纪元1800/工会布局图册/'
 pack=root/'图纸全集'
 out=root/'纪元1800-离线图册.zip'
 log=root/'验证'
-docs=['index.html','app.js','atlas.css','home.js','save.js','验证/首页.png','验证/工人阶级.png','model.js','examples.js','engine.js','paint.js','seal.svg','style.css','使用说明.md',
+docs=['index.html','locale.js','phrases.js','data/LOCALES.js','app.js','atlas.css','home.js','save.js','验证/首页.png','验证/工人阶级.png','验证/渔场纵排.png','验证/一格伐木.png','验证/一格炭窑.png','model.js','examples.js','engine.js','paint.js','seal.svg','style.css','使用说明.md',
       'data/CATALOG.js','data/PICTURES.js','data/LOCAL_AD.js','data/Voyage.jpg',
       'designer.js','data/DESIGNER.js','data/ROTATIONS.js','验证/工业排布对比.html','验证/工业排布核对.csv',
       '验证/纪元1800-工业图标114枚.zip','验证/工业对比预览.png','验证/工业图标核对.json','验证/工业Designer回读.json',

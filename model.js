@@ -20,6 +20,7 @@ function eligible(n,p){
 const slots=(n,p,fourth)=>fourth&&n.r==='旧世界'&&[TU,TH].includes(p.b.find(b=>b.role==='hub')?.id)?4:3;
 const clash=(a,b)=>a.repl.some(x=>b.repl.some(y=>x[0]===y[0]))||(a.power&&b.power)||!!(a.workType&&b.workType);
 function suggested(n,p,fourth){
+ if(p.grove)return A.groveCards.slice(0,p.grove===80&&fourth?4:3);
  let picks=[];
  for(const c of eligible(n,p)){
   if(c.field||c.power&&!n.power||c.rate<0||picks.some(b=>clash(c,b))||c.conditional)continue;
@@ -64,6 +65,7 @@ const applicable=(id,r)=>{
  return opts
 };
 function defaults(n,p){
+ if(p.grove)return suggested(n,p,p.grove===80);
  return ['工厂','林地','矿场','邮政','牧场','农田','油气','海岸','住宅'].includes(n.kind)?suggested(n,p):[]
 }
 const direct={},closure={};
@@ -97,18 +99,18 @@ function drawingName(n){
 }
 function toAD(p){
  const r=A.bounds(p),objects=[];
- const useDesigner=['工厂','农田','牧场'].includes(N[p.focus]?.kind)&&globalThis.DesignerArt;
+ const useDesigner=(p.grove||p.shore||['工厂','农田','牧场'].includes(N[p.focus]?.kind))&&globalThis.DesignerArt;
  const colors={hub:[198,125,65],main:[82,155,153],house:[148,181,197],rail:[79,75,66],wh:[203,164,85],pen:[186,194,138],field:[182,196,124],road:[176,173,164],fire:[184,88,67],module:[177,138,108]};
  function object(id,x,y,w,h,role,rad,source){
   const b=B[id],isRoad=role==='road',custom=!b||b.custom||!b.ico||b.identifier==='Unknown Object';
   const color=useDesigner?DesignerArt.fill(p,source||{id,role}).slice(1).match(/../g).map(h=>parseInt(h,16)):colors[role]||[161,133,166];
-  const icon=isRoad?null:useDesigner?DESIGNER.index[id]||null:custom?null:b.ico;
+  const icon=isRoad?null:useDesigner?DESIGNER.index[id]||b?.ico||null:custom?null:b.ico;
   const notes=custom&&!isRoad?(id==='rail'?'铁轨':id+' · '+name(id)):'';
   objects.push({Identifier:isRoad?'Road':custom?'Unknown Object':b.identifier,Label:notes,
    Position:[x-r.x+1,y-r.y+1].join(','),Size:w+','+h,Icon:icon,Template:isRoad?'Road':custom?'Building':b.template,
    Color:{A:255,R:color[0],G:color[1],B:color[2]},Borderless:role==='field',Road:isRoad,Radius:rad??b?.rad??0,
-   InfluenceRange:b?.roadRange|| (isRoad?0:-2),PavedStreet:false,BlockedAreaLength:b?.clear||0,BlockedAreaWidth:0,
-   Direction:b&&w!==b.w?'Right':'Up'})
+   InfluenceRange:b?.roadRange|| (isRoad?0:-2),PavedStreet:false,BlockedAreaLength:source?.front??b?.clear??0,BlockedAreaWidth:source?.front?w:0,
+   Direction:source?.direction||(b&&w!==b.w?'Right':'Up')})
  }
  for(const b of p.b){
   if(['field','canal'].includes(b.role))for(let i=0;i<b.w;i++)for(let j=0;j<b.h;j++)object(b.id,b.x+i,b.y+j,1,1,b.role,0,b);

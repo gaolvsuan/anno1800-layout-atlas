@@ -30,7 +30,7 @@ function verify(n,mode,field=0){
  assert(d.count>0);assert.equal(d.count,d.linked);
  const eligible=A.eligible(n,p);for(const c of eligible)allItems.add(c.id);
  const chosen=A.defaults(n,p).map(g=>cards[g]);
- assert(chosen.length<=3&&chosen.every(c=>eligible.includes(c)));
+ assert(chosen.length<=A.slots(n,p,p.grove===80)&&chosen.every(c=>eligible.includes(c)));
  const calc=A.estimate(n,p,chosen,false);
  for(const x of p.b){
   assert(Number.isInteger(x.x)&&Number.isInteger(x.y)&&x.w>0&&x.h>0,n.id);
@@ -51,16 +51,17 @@ function verify(n,mode,field=0){
  assert.equal(d2.overlap.size,0);assert.equal(d.roads,d2.roads);assert.deepEqual({...d.rect,x:1,y:1},d2.rect);
  const o={id:n.id,mode,field,buildings:d.count,covered:d.covered,linked:d.linked,objects:doc.Objects.length};
  tests.push(o);
- if(mode==='dense'&&!field){
+ if(mode===(A.groveProfiles[n.id]?'grove':'dense')&&!field){
   const label=A.title(n),file=path.join(n.r,A.tags[n.kind],A.drawingName(n));
   fs.mkdirSync(path.dirname(path.join(output,file)),{recursive:true});
   fs.writeFileSync(path.join(output,file+'.ad'),JSON.stringify(doc));
   const custom=[...new Set(p.b.filter(b=>b.id==='rail'||blocks[b.id]?.custom||!blocks[b.id]?.ico).map(b=>b.id==='rail'?'铁路':name(b.id)))];
   index.push({id:n.id,file,objects:doc.Objects.length});
-  summary.push([n.r,n.id,label,name(n.id),n.kind,p.type,b.w+'×'+b.h,d.rect.w+'×'+d.rect.h,d.count,p.b.filter(x=>x.role==='hub').map(b=>name(b.id)).join(' '),d.covered==null?'不适用':d.covered+' / '+d.count,d.wh,d.roads,chosen.map(c=>name(c.id)).join('、'),names(calc.output),names(calc.net),names(calc.side),p.notes.join(' '),custom.length?'占位 · '+custom.join('、'):'预设或同尺寸参照',doc.Objects.length]);
+  summary.push([n.r,n.id,label,name(n.id),n.kind,p.type,p.shore?A.shoreSize(n).w+'×'+A.shoreSize(n).h:b.w+'×'+b.h,d.rect.w+'×'+d.rect.h,d.count,p.b.filter(x=>x.role==='hub').map(b=>name(b.id)).join(' '),d.covered==null?'不适用':d.covered+' / '+d.count,d.wh,d.roads,chosen.map(c=>name(c.id)).join('、'),names(calc.output),names(calc.net),names(calc.side),p.notes.join(' '),custom.length?'占位 · '+custom.join('、'):'预设或同尺寸参照',doc.Objects.length]);
  }
 }
 for(const n of nodes){
+ if(A.groveProfiles[n.id])verify(n,'grove');
  for(const mode of ['dense','wide']){
   verify(n,mode);
   if(['农田','牧场'].includes(n.kind)){

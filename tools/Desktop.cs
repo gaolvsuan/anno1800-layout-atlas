@@ -15,9 +15,9 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly:AssemblyTitle("纪元 1800 · 工会布局图册")]
 [assembly:AssemblyProduct("纪元 1800 布局管理系统")]
 [assembly:AssemblyDescription("工会布局、阶级需求和生产链图册 · 个人离线版")]
-[assembly:AssemblyVersion("1.1.0.0")]
-[assembly:AssemblyFileVersion("1.1.0.0")]
-[assembly:AssemblyInformationalVersion("1.1.0")]
+[assembly:AssemblyVersion("1.2.0.0")]
+[assembly:AssemblyFileVersion("1.2.0.0")]
+[assembly:AssemblyInformationalVersion("1.2.0")]
 
 internal static class AtlasApp {
     internal const string Title="纪元 1800 · 工会布局图册";
@@ -187,7 +187,7 @@ internal sealed class AtlasWindow:Form {
             core.WebMessageReceived+=Export;
             core.PermissionRequested+=(s,e)=>e.State=CoreWebView2PermissionState.Deny;
             core.DocumentTitleChanged+=(s,e)=>{
-                if(!primary&&core.DocumentTitle.Length>0)Text=Uri.UnescapeDataString(core.DocumentTitle);
+                if(core.DocumentTitle.Length>0)Text=Uri.UnescapeDataString(core.DocumentTitle);
             };
             core.NavigationCompleted+=Loaded;
             core.Navigate(document.AbsoluteUri);
@@ -253,10 +253,12 @@ internal sealed class AtlasWindow:Form {
         }
     }
     static readonly HashSet<string> Formats=new HashSet<string>(StringComparer.OrdinalIgnoreCase){".ad",".png",".jpg",".json",".csv"};
+    string language="zh-CN";
     void Export(object sender,CoreWebView2WebMessageReceivedEventArgs e){
         if(!Local(e.Source))return;
         string msg;
         try{msg=e.TryGetWebMessageAsString();}catch{return;}
+        if(msg=="language\nen"||msg=="language\nzh-CN"||msg=="language\nzh-TW"){language=msg.Substring(9);return;}
         if(String.IsNullOrEmpty(msg)||!msg.StartsWith("save\n",StringComparison.Ordinal)||msg.Length>68*1024*1024)return;
         var parts=msg.Split(new[]{'\n'},3);
         if(parts.Length!=3||parts[1].Length>240||parts[1].IndexOfAny(Path.GetInvalidFileNameChars())>=0)return;
@@ -269,9 +271,9 @@ internal sealed class AtlasWindow:Form {
                     dest=Path.Combine(AtlasApp.ReviewRoot,"测试导出"+ext);
                 }else{
                     using(var picker=new SaveFileDialog()){
-                        picker.Title="导出 · 纪元 1800";picker.FileName=file;
+                        picker.Title=language=="en"?"Export · Anno 1800":language=="zh-TW"?"匯出 · 紀元 1800":"导出 · 纪元 1800";picker.FileName=file;
                         picker.DefaultExt=ext.Substring(1);
-                        picker.Filter=ext.Substring(1).ToUpperInvariant()+" 文件|*"+ext;
+                        picker.Filter=ext.Substring(1).ToUpperInvariant()+(language=="en"?" file|*":language=="zh-TW"?" 檔案|*":" 文件|*")+ext;
                         if(picker.ShowDialog(this)!=DialogResult.OK)return;
                         dest=picker.FileName;
                         if(!String.Equals(Path.GetExtension(dest),ext,StringComparison.OrdinalIgnoreCase))
@@ -290,7 +292,7 @@ internal sealed class AtlasWindow:Form {
                 else if(!IsDisposed)view.CoreWebView2.PostWebMessageAsString("status 已保存 "+Path.GetFileName(dest));
             }catch(Exception ex){
                 errors.Add(ex.Message);
-                if(!AtlasApp.Review&&!IsDisposed)MessageBox.Show(this,ex.Message,"导出失败",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                if(!AtlasApp.Review&&!IsDisposed)MessageBox.Show(this,ex.Message,language=="en"?"Export failed":language=="zh-TW"?"匯出失敗":"导出失败",MessageBoxButtons.OK,MessageBoxIcon.Warning);
             }
         }));
     }
@@ -318,8 +320,15 @@ internal sealed class AtlasWindow:Form {
     async Task Test(){
         var core=view.CoreWebView2;
         await WaitFor("document.querySelectorAll('.portrait img').length===14 && Array.from(document.querySelectorAll('.portrait img')).every(i=>i.naturalWidth)");
-        await WaitFor("Array.from(document.querySelectorAll('.painting')).every(i=>i.naturalWidth>500)&&CATALOG.nodes.length===335&&CATALOG.gallery.length===92");
+        await WaitFor("Array.from(document.querySelectorAll('.painting')).every(i=>i.naturalWidth>500)&&CATALOG.nodes.length===335&&CATALOG.gallery.length==="+AtlasApp.Gallery.Count);
         await Shot("总览");
+        await core.ExecuteScriptAsync("L10n.set('en')");
+        await WaitFor("L10n.lang==='en'&&document.querySelector('.hero h1').textContent==='Trade Union Atlas'");
+        await Shot("English");
+        await core.ExecuteScriptAsync("L10n.set('zh-TW')");
+        await WaitFor("L10n.lang==='zh-TW'&&document.querySelector('.hero h1').textContent.includes('圖冊')");
+        await core.ExecuteScriptAsync("L10n.set('zh-CN')");
+        await WaitFor("document.querySelector('.hero h1').textContent==='工会布局图册'");
         await core.ExecuteScriptAsync("document.querySelector('#home [data-go=\"1010262\"]').click()");
         await WaitFor("document.querySelector('#farm-boost')&&document.querySelector('#chart').width>20");
         await Shot("谷物");
@@ -337,18 +346,20 @@ internal sealed class AtlasWindow:Form {
             for(int i=0;i<80&&!finished.Contains(path);i++)await Task.Delay(120);
             if(!finished.Contains(path)||!File.Exists(path)||new FileInfo(path).Length<100)throw new Exception(act+" 导出失败 "+await core.ExecuteScriptAsync("document.querySelector('#toast').innerText")+" "+string.Join(" ",errors));
         }
-        await core.ExecuteScriptAsync("document.querySelector('nav [data-nav=local]').click();document.querySelector('[data-act=\"library:images\"]').click()");
-        await WaitFor("document.querySelector('#album-results img')?.naturalWidth>0");
-        await core.ExecuteScriptAsync("document.querySelector('[data-act=\"photo:0\"]').click()");
-        await WaitFor("document.querySelector('#dialog img')?.naturalWidth>0&&document.querySelector('#photoInfo').textContent.includes('单击')");
-        Note("Gallery "+await core.ExecuteScriptAsync("document.querySelector('#photoInfo').textContent"));
-        AtlasApp.PreviewOnly=true;
-        await core.ExecuteScriptAsync("document.querySelector('#dialog').close();document.querySelector('[data-act=\"photo:0\"]').click()");
-        await WaitFor("document.querySelector('#dialog img')?.naturalWidth>0&&document.querySelector('#photoInfo').textContent.includes('内置预览')");
-        await core.ExecuteScriptAsync("document.querySelector('#dialog').close();window.validated=0;for(const a of CATALOG.gallery){let img=new Image();img.src=a[3];img.decode().then(()=>window.validated++)}");
-        await WaitFor("window.validated===92");
-        AtlasApp.PreviewOnly=false;
-        Note("92 embedded previews decoded");
+        if(AtlasApp.Gallery.Count>0){
+            await core.ExecuteScriptAsync("document.querySelector('nav [data-nav=local]').click();document.querySelector('[data-act=\"library:images\"]').click()");
+            await WaitFor("document.querySelector('#album-results img')?.naturalWidth>0");
+            await core.ExecuteScriptAsync("document.querySelector('[data-act=\"photo:0\"]').click()");
+            await WaitFor("document.querySelector('#dialog img')?.naturalWidth>0&&document.querySelector('#photoInfo').textContent.includes('单击')");
+            Note("Gallery "+await core.ExecuteScriptAsync("document.querySelector('#photoInfo').textContent"));
+            AtlasApp.PreviewOnly=true;
+            await core.ExecuteScriptAsync("document.querySelector('#dialog').close();document.querySelector('[data-act=\"photo:0\"]').click()");
+            await WaitFor("document.querySelector('#dialog img')?.naturalWidth>0&&document.querySelector('#photoInfo').textContent.includes('内置预览')");
+            await core.ExecuteScriptAsync("document.querySelector('#dialog').close();window.validated=0;for(const a of CATALOG.gallery){let img=new Image();img.src=a[3];img.decode().then(()=>window.validated++)}");
+            await WaitFor("window.validated===CATALOG.gallery.length");
+            AtlasApp.PreviewOnly=false;
+        }
+        Note(AtlasApp.Gallery.Count+" embedded previews decoded");
         await core.ExecuteScriptAsync("document.querySelector('nav [data-nav=tiers]').click()");
         await WaitFor("document.querySelectorAll('.people button').length===14");
         await core.ExecuteScriptAsync("document.querySelector('.people [data-act=\"tier:15000001\"]').click()");

@@ -24,6 +24,7 @@ function omissions(p,number){
 }
 function exclude(p,disabled){
  const groups=new Set([...disabled].map(b=>b.group).filter(g=>g!==undefined));
+ if(p.gaps)p.gaps=p.gaps.filter(b=>!groups.has(b.group));
  p.b=p.b.filter(b=>!disabled.has(b)&&!groups.has(b.group))
 }
 function example(tier){

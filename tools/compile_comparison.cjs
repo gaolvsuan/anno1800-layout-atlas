@@ -47,7 +47,7 @@ if(process.argv.includes('--desktop')){
 }
 const skin=read('tools/compare_theme.css').replace('ANNO_BANNER',()=> 'data:image/png;base64,'+Buffer.from(fs.readFileSync(path.join(root,'data/art/industry.png'))).toString('base64'));
 const script='window.RESIDENTS='+JSON.stringify(residents)+';window.LOCAL_AD=[];window.CATALOG='+JSON.stringify(filtered)+';window.DESIGNER='+JSON.stringify(artwork)+';window.LAYOUTS='+JSON.stringify(layouts)+';\n';
-const code=[script,read('save.js'),read('engine.js'),read('designer.js'),read('model.js'),read('tools/comparison.js')].join('\n');
+const code=[script,read('data/LOCALES.js'),read('phrases.js'),read('locale.js'),read('save.js'),read('engine.js'),read('designer.js'),read('model.js'),read('tools/comparison.js')].join('\n');
 const page=read('tools/comparison.html').replace('/* DESK */',()=>skin).replace('ANNO_SEAL',()=> 'data:image/svg+xml;base64,'+Buffer.from(read('seal.svg')).toString('base64')).replace('/* RUNTIME */',()=>code.replace(/<\/script/gi,'<\\/script'));
 fs.writeFileSync(path.join(root,'验证/工业排布对比.html'),page.replace(/\r?\n/g,'\n'),'utf8');
 fs.writeFileSync(path.join(root,'验证/工业图标清单.json'),JSON.stringify(summary),'utf8');

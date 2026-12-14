@@ -70,6 +70,36 @@ function ready(p){
   return pending.get(im)
  }))
 }
+// The overlays are unoccupied tiles. They are never exported as objects.
+function reserves(c,p,{x0,y0,u,hover}){
+ if(!p.shore&&!p.gaps&&!p.b.some(b=>b.front))return;
+ c.save();c.translate(x0,y0);c.scale(u,u);
+ for(const b of p.b){
+  if(!b.front)continue;
+  c.save();c.translate(b.x,b.y+b.h);
+  const w=b.w,h=b.front;
+  c.beginPath();c.rect(0,0,w,h);c.clip();
+  c.fillStyle='#a0d7d5aa';c.fillRect(0,0,w,h);
+  c.lineWidth=.055;c.strokeStyle='#33798280';c.beginPath();
+  for(let i=-h;i<w;i+=.74){c.moveTo(i,h);c.lineTo(i+h,0)}
+  c.stroke();c.lineWidth=.10;c.strokeStyle='#225861';c.setLineDash([.32,.19]);c.strokeRect(.07,.07,w-.14,h-.14);
+  if(u*w>24&&u*h>13){
+   c.fillStyle='#205761';c.fillRect(.33*w-.52,h/2-.59,w*.34+1.04,1.18);
+   c.font='bold .74px Arial';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#ebffff';
+   c.fillText('↓ '+w+'×'+h,w/2,h/2+.03,w*.34+.78);
+  }
+  c.restore()
+ }
+ for(const g of p.gaps||[]){
+  c.save();c.translate(g.x,g.y);
+  const selected=hover?.group===g.group;
+  c.fillStyle=selected?'#ffde5d':'#d2f59b';c.fillRect(0,0,1,1);
+  c.lineWidth=selected?.14:.065;c.strokeStyle=selected?'#b15f0a':'#20563e';c.strokeRect(.035,.035,.93,.93);
+  c.fillStyle='#185635';c.fillRect(.42,.63,.16,.26);
+  c.beginPath();c.moveTo(.5,.1);c.lineTo(.86,.7);c.lineTo(.14,.7);c.closePath();c.fill();c.restore()
+ }
+ c.restore()
+}
 function paint(c,p,{x0,y0,u,icons=true,radius=false,grid=true,serial=false,hover=null,editing=false}){
  const X=x=>x0+x*u,Y=y=>y0+y*u,sw=Math.max(.43,Math.min(u*.047,3.2)),line='#181619';
  c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
@@ -142,7 +172,7 @@ function paint(c,p,{x0,y0,u,icons=true,radius=false,grid=true,serial=false,hover
    c.fillStyle='white';c.textBaseline='middle';c.textAlign='center';c.font='600 '+r*1.08+'px Arial';c.fillText(number,mx,my,r*1.85)
   }
  }
- c.restore();return drawn
+ c.restore();reserves(c,p,{x0,y0,u,hover});return drawn
 }
 async function sheet(canvas,p,opts={}){
  await ready(p);
@@ -155,5 +185,5 @@ async function sheet(canvas,p,opts={}){
  canvas.dataset.drawn=String(drawn);canvas.dataset.buildings=String(p.b.length);
  return canvas
 }
-root.DesignerArt={image,ready,paint,sheet,fill,colors,url};
+root.DesignerArt={image,ready,paint,sheet,fill,colors,url,reserves};
 })(globalThis);
