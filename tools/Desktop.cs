@@ -15,9 +15,9 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly:AssemblyTitle("纪元 1800 · 工会布局图册")]
 [assembly:AssemblyProduct("纪元 1800 布局管理系统")]
 [assembly:AssemblyDescription("工会布局、阶级需求和生产链图册 · 个人离线版")]
-[assembly:AssemblyVersion("1.2.0.0")]
-[assembly:AssemblyFileVersion("1.2.0.0")]
-[assembly:AssemblyInformationalVersion("1.2.0")]
+[assembly:AssemblyVersion("1.4.2.0")]
+[assembly:AssemblyFileVersion("1.4.2.0")]
+[assembly:AssemblyInformationalVersion("1.4.2")]
 
 internal static class AtlasApp {
     internal const string Title="纪元 1800 · 工会布局图册";
@@ -125,7 +125,7 @@ internal static class AtlasApp {
     }
 }
 
-internal sealed class AtlasWindow:Form {
+internal sealed partial class AtlasWindow:Form {
     [DllImport("dwmapi.dll")]static extern int DwmSetWindowAttribute(IntPtr hwnd,int attribute,ref int value,int size);
     readonly WebView2 view;
     readonly Uri document;
@@ -248,7 +248,10 @@ internal sealed class AtlasWindow:Form {
             BeginInvoke((Action)(()=>{if(!IsDisposed)new AtlasWindow(target,environment).Show(this);}));
             return;
         }
-        if(e.IsUserInitiated&&target.Scheme=="https"&&(target.Host=="www.anno-union.com"||target.Host=="anno1800.fandom.com"||target.Host=="anno1800.huijiwiki.com")){
+        const string repo="/gaolvsuan/anno1800-layout-atlas/";
+        bool project=target.Host=="github.com"&&target.IsDefaultPort&&target.UserInfo.Length==0&&
+            (target.AbsolutePath==repo+"releases/latest"||target.AbsolutePath==repo+"issues"||target.AbsolutePath==repo+"issues/new");
+        if(e.IsUserInitiated&&target.Scheme=="https"&&(project||target.Host=="www.anno-union.com"||target.Host=="anno1800.fandom.com"||target.Host=="anno1800.huijiwiki.com")){
             try{Process.Start(new ProcessStartInfo(target.AbsoluteUri){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(this,ex.Message,AtlasApp.Title);}
         }
     }
@@ -258,6 +261,7 @@ internal sealed class AtlasWindow:Form {
         if(!Local(e.Source))return;
         string msg;
         try{msg=e.TryGetWebMessageAsString();}catch{return;}
+        if(msg!=null&&msg.StartsWith("stamp\n",StringComparison.Ordinal)&&e.Source.Split('#','?')[0]==AtlasApp.Origin+"atlas/index.html"){StampCommand(msg);return;}
         if(msg=="language\nen"||msg=="language\nzh-CN"||msg=="language\nzh-TW"){language=msg.Substring(9);return;}
         if(String.IsNullOrEmpty(msg)||!msg.StartsWith("save\n",StringComparison.Ordinal)||msg.Length>68*1024*1024)return;
         var parts=msg.Split(new[]{'\n'},3);
@@ -322,6 +326,15 @@ internal sealed class AtlasWindow:Form {
         await WaitFor("document.querySelectorAll('.portrait img').length===14 && Array.from(document.querySelectorAll('.portrait img')).every(i=>i.naturalWidth)");
         await WaitFor("Array.from(document.querySelectorAll('.painting')).every(i=>i.naturalWidth>500)&&CATALOG.nodes.length===335&&CATALOG.gallery.length==="+AtlasApp.Gallery.Count);
         await Shot("总览");
+        await core.ExecuteScriptAsync("document.querySelector('nav [data-nav=reference]').click()");
+        await WaitFor("BOOK.rows.length===5905 && Reference.brushes.length>=900 && document.querySelector('.av-plate img')?.naturalWidth>0");
+        await core.ExecuteScriptAsync("document.querySelector('[data-detail=source]').click()");
+        await WaitFor("document.querySelectorAll('#av-detail details').length>0");
+        await core.ExecuteScriptAsync("document.querySelector('nav [data-act=blank]').click()");
+        await WaitFor("document.querySelector('#ed-canvas')?.width>320 && document.querySelector('#ed-list img')?.naturalWidth>0");
+        await core.ExecuteScriptAsync("document.querySelector('#dialog').close();document.querySelector('nav [data-nav=community]').click()");
+        await WaitFor("document.querySelector('.ws-preview canvas')?.width>0 && document.querySelector('.ws-page a')?.hostname==='github.com'");
+        await core.ExecuteScriptAsync("document.querySelector('nav [data-nav=home]').click()");
         await core.ExecuteScriptAsync("L10n.set('en')");
         await WaitFor("L10n.lang==='en'&&document.querySelector('.hero h1').textContent==='Trade Union Atlas'");
         await Shot("English");
@@ -379,6 +392,60 @@ internal sealed class AtlasWindow:Form {
         for(int step=0;step<70&&!finished.Contains(Path.Combine(AtlasApp.ReviewRoot,"测试导出.json"));step++)await Task.Delay(100);
         if(finished.Count<5)throw new Exception("未能导出 JSON");
         await Shot("方案");
+        await core.ExecuteScriptAsync("document.querySelector('nav [data-nav=atlas]').click();document.querySelector('[data-act=export]').click();document.querySelector('#dialog [data-act=stamp]').click()");
+        await WaitFor("document.querySelector('#st-install')?.disabled===false");
+        await Shot("安装图章");
+        await core.ExecuteScriptAsync("document.querySelector('#st-install').click()");
+        await WaitFor("document.querySelector('#st-check').textContent.includes('已安装图章')");
+        string stem=await core.ExecuteScriptAsync("document.querySelector('#st-path').textContent");
+        await core.ExecuteScriptAsync("document.querySelector('#st-install').click()");
+        await WaitFor("document.querySelector('#st-install').disabled===false");
+        if(stem==await core.ExecuteScriptAsync("document.querySelector('#st-path').textContent"))throw new Exception("同名图章冲突");
+        await core.ExecuteScriptAsync("document.querySelector('#dialog [data-act=stamps]').click()");
+        await WaitFor("document.querySelectorAll('#st-rows [data-read]').length>=2");
+        await Shot("游戏图章");
+        await core.ExecuteScriptAsync("document.querySelector('#st-rows [data-rename]').click();document.querySelector('#st-new-name').value='Test-'+Date.now();document.querySelector('#st-rename').click()");
+        await WaitFor("document.querySelector('#st-rows')?.textContent.includes('Test-')");
+        await core.ExecuteScriptAsync("document.querySelector('#st-rows [data-read]').click()");
+        await WaitFor("document.querySelector('#album-results [data-go^=usr]') && !document.querySelector('#dialog').open");
+        await core.ExecuteScriptAsync("document.querySelector('#album-results [data-go^=usr]').click();document.querySelector('[data-act=studio]').click()");
+        await WaitFor("document.querySelector('#ed-canvas')?.width>320");
+        await Shot("图章编辑");
+        await core.ExecuteScriptAsync("document.querySelector('#dialog').close();document.querySelector('header [data-act=stamps]').click();document.querySelector('#dialog [data-act=batch]').click();document.querySelector('#batch-kind').value='工厂';document.querySelector('#batch-kind').dispatchEvent(new Event('change',{bubbles:true}));for(const el of [...document.querySelectorAll('#st-rows input')].slice(0,2))el.click();document.querySelector('#batch-run').click()");
+        await WaitFor("document.querySelector('#batch-state')?.innerText.includes('2 / 2')");
+        await Shot("批量安装");
+        // Review mode routes all stamp writes to the isolated TestDocuments directory.
+        await core.ExecuteScriptAsync("document.querySelector('#dialog').close(); document.querySelector('nav [data-nav=home]').click()");
+        await WaitFor("document.querySelector('#jumpInput')");
+        await core.ExecuteScriptAsync("(()=>{const f=document.querySelector('#jumpInput');f.value='1010330';f.dispatchEvent(new Event('input'));document.querySelector('#matches [data-go=\"1010330\"]').click()})()");
+        await WaitFor("document.querySelector('[data-act=export]')");
+        await core.ExecuteScriptAsync("document.querySelector('[data-act=export]').click();document.querySelector('#dialog [data-act=stamp]').click()");
+        await WaitFor("!document.querySelector('#st-split').checked && !document.querySelector('[data-fragment]') && document.querySelector('#st-check').innerText.includes('整张导出') && !document.querySelector('#st-install').disabled");
+        await Shot("整张导出");
+        await core.ExecuteScriptAsync("document.querySelector('#st-install').click()");
+        await WaitFor("document.querySelector('#st-check').textContent.includes('已安装图章') && !document.querySelector('#st-install').disabled");
+        if((await core.ExecuteScriptAsync("document.querySelector('#st-path').textContent")).Contains("1-4 X"))throw new Exception("默认安装出现了分块");
+        await core.ExecuteScriptAsync("document.querySelector('#st-split').click()");
+        await WaitFor("document.querySelectorAll('[data-fragment]').length===4 && !document.querySelector('#st-install').disabled");
+        await Shot("分块预览");
+        await core.ExecuteScriptAsync("document.querySelector('#st-install').click()");
+        await WaitFor("document.querySelector('#st-check').textContent.includes('4 / 4') && !document.querySelector('#st-install').disabled");
+        await core.ExecuteScriptAsync("document.querySelector('#dialog [data-act=stamps]').click();document.querySelector('#dialog [data-act=batch]').click()");
+        await WaitFor("!document.querySelector('#batch-split').checked && document.querySelector('#batch-limits').hidden");
+        foreach(string id in new[]{"6006","1010330"}){
+            string category=id=="6006"?"能源水利":"农田";
+            await core.ExecuteScriptAsync("(()=>{const f=document.querySelector('#batch-kind');f.value='"+category+"';f.dispatchEvent(new Event('change',{bubbles:true}))})()");
+            if(id=="6006")await WaitFor("document.querySelector('#st-rows').innerText.includes('水坝配套，不含坝体')");
+            await core.ExecuteScriptAsync("document.querySelector('#st-rows input[data-object=\""+id+"\"]').click();document.querySelector('#batch-run').click()");
+            await WaitFor("document.querySelector('#batch-state')?.innerText.includes('1 / 1')");
+            await WaitFor("document.querySelector('#batch-state').innerText.includes('1 份图章') && !document.querySelector('#batch-split').disabled");
+        }
+        await core.ExecuteScriptAsync("document.querySelector('#batch-split').click()");
+        await WaitFor("!document.querySelector('#batch-limits').hidden && !document.querySelector('#batch-area').disabled");
+        await core.ExecuteScriptAsync("document.querySelector('#st-rows input[data-object=\"1010330\"]').click();document.querySelector('#batch-run').click()");
+        await WaitFor("document.querySelector('#st-rows').innerText.includes('✓ × 4') && document.querySelector('#batch-state').innerText.includes('4 份图章')");
+        await Shot("批量手动分块");
+        Note("Whole layout by default and manual splits passed for single + batch installs");
         if(errors.Count>0)throw new Exception(string.Join(", ",errors));
         File.WriteAllText(Path.Combine(AtlasApp.ReviewRoot,"核对.txt"),"PASS\n"+environment.BrowserVersionString+"\n"+AtlasApp.Bundle.Entries.Count+" 份内置文件\n"+DateTime.UtcNow.ToString("O"));
     }

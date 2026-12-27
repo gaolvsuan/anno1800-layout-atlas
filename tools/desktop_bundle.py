@@ -1,6 +1,6 @@
 """Package a portable desktop atlas with one icon library and on-demand drawings."""
 from pathlib import Path
-import json,hashlib
+import json,hashlib,sys
 from zipfile import ZipFile,ZIP_STORED,ZIP_DEFLATED
 root=Path(__file__).resolve().parents[1]
 out=root/'tools/build'
@@ -10,17 +10,22 @@ bundle=out/'Atlas.zip'
 def read(name):
     return (root/name).read_text('utf8')
 catalog=json.loads(read('data/CATALOG.js').split('=',1)[1].strip().rstrip(';'))
+public='--public' in sys.argv
+if public:
+    if catalog['gallery'] or json.loads(read('data/LOCAL_AD.js').split('=',1)[1].strip().rstrip(';')):
+        raise ValueError('请在不含个人图纸的构建目录中运行 --without-personal')
+    assert not any('file' in v for v in index.values())
 files={}
 def add(name,data):
     key='atlas/'+name
     assert key not in files and (data or name=='gallery.tsv'),name
     files[key]=data.encode('utf8') if isinstance(data,str) else data
-for f in ['app.js','data/LOCALES.js','phrases.js','locale.js','save.js','model.js','examples.js','engine.js','paint.js','farm.js','designer.js','seal.svg',
+for f in ['app.js','designer-desk.js','reference.js','workshop.js','data/BOOK.js','data/BOOK_ART.js','data/BRUSHES.js','stamp-format.js','stamps.js','studio.js','studio.css','data/LOCALES.js','phrases.js','locale.js','save.js','model.js','examples.js','engine.js','paint.js','farm.js','designer.js','seal.svg',
           'data/PICTURES.js','data/LOCAL_AD.js','data/DESIGNER.js','data/PASTURES.js','data/ROTATIONS.js']:
     add(f,(root/f).read_bytes())
-for name in ['index.html','home.js','style.css','atlas.css']:
+for name in ['index.html','home.js','style.css','atlas.css','workbench.css']:
     content=read(name).replace('data/Voyage.jpg','data/Voyage.webp')
-    for asset in ['harbour','plans','people','voyage','${art}']:
+    for asset in ['harbour','plans','industry','people','voyage','${art}']:
         content=content.replace('data/art/'+asset+'.png','data/art/'+asset+'.webp')
     add(name,content)
 for f in list((root/'data/art').glob('[0-9]*.png'))+list((root/'图纸全集').glob('*.csv')):

@@ -99,25 +99,28 @@ function drawingName(n){
 }
 function toAD(p){
  const r=A.bounds(p),objects=[];
- const useDesigner=(p.grove||p.shore||['工厂','农田','牧场'].includes(N[p.focus]?.kind))&&globalThis.DesignerArt;
+ const useDesigner=(p.custom||p.type==='自定义布局'||p.type==='本地图纸'||p.grove||p.shore||['工厂','农田','牧场'].includes(N[p.focus]?.kind))&&globalThis.DesignerArt;
  const colors={hub:[198,125,65],main:[82,155,153],house:[148,181,197],rail:[79,75,66],wh:[203,164,85],pen:[186,194,138],field:[182,196,124],road:[176,173,164],fire:[184,88,67],module:[177,138,108]};
  function object(id,x,y,w,h,role,rad,source){
-  const b=B[id],isRoad=role==='road',custom=!b||b.custom||!b.ico||b.identifier==='Unknown Object';
+  const b=B[id],isRoad=role==='road',custom=!b||b.custom||!b.identifier||b.identifier==='Unknown Object';
   const color=useDesigner?DesignerArt.fill(p,source||{id,role}).slice(1).match(/../g).map(h=>parseInt(h,16)):colors[role]||[161,133,166];
-  const icon=isRoad?null:useDesigner?DESIGNER.index[id]||b?.ico||null:custom?null:b.ico;
-  const notes=custom&&!isRoad?(id==='rail'?'铁轨':id+' · '+name(id)):'';
+  const icon=isRoad?null:source?.originalIcon||(useDesigner?DESIGNER.index[id]||b?.ico||null:custom?null:b.ico);
+  const notes=source?.label||(custom&&!isRoad?(id==='rail'?'铁轨':id+' · '+name(id)):'');
   objects.push({Identifier:isRoad?'Road':custom?'Unknown Object':b.identifier,Label:notes,
+   // A single Designer preset can represent several regional and upgraded buildings.
+   // Optional Atlas data preserves identity and module ownership without visible labels.
+   Atlas:isRoad?undefined:[id,role,source?.group||0],
    Position:[x-r.x+1,y-r.y+1].join(','),Size:w+','+h,Icon:icon,Template:isRoad?'Road':custom?'Building':b.template,
    Color:{A:255,R:color[0],G:color[1],B:color[2]},Borderless:role==='field',Road:isRoad,Radius:rad??b?.rad??0,
    InfluenceRange:b?.roadRange|| (isRoad?0:-2),PavedStreet:false,BlockedAreaLength:source?.front??b?.clear??0,BlockedAreaWidth:source?.front?w:0,
-   Direction:source?.direction||(b&&w!==b.w?'Right':'Up')})
+   Direction:source?.direction||(b&&w!==b.w?(id==='114751'?'Left':'Right'):'Up')})
  }
  for(const b of p.b){
   if(['field','canal'].includes(b.role))for(let i=0;i<b.w;i++)for(let j=0;j<b.h;j++)object(b.id,b.x+i,b.y+j,1,1,b.role,0,b);
   else object(b.id,b.x,b.y,b.w,b.h,b.role,b.rad,b)
  }
  for(const k of p.roads)object('',...A.pos(k),1,1,'road');
- return {FileVersion:4,Objects:objects}
+ return {FileVersion:4,Objects:objects,Atlas:{focus:p.focus,region:p.region||N[p.focus]?.r,turn:p.turn}}
 }
 Object.assign(A,{tiers,drawingName,numeric,applicable,defaults,eligible,slots,clash,suggested,estimate,alternatives,upstream,toAD,direct,closure,tags,regionNames,qualifier});
 })(globalThis.Atlas);

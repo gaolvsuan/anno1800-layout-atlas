@@ -19,6 +19,12 @@ foreach ($row in $rows) {
     }
     $total += $doc.Objects.Count
 }
+$drawing = Join-Path $root '验证/自由设计测试.ad'
+if (Test-Path -LiteralPath $drawing -PathType Leaf) {
+    $test = $loader.LoadLayout($drawing, $false)
+    if ($test.Objects.Count -ne 28 -or @($test.Objects | Where-Object { $_.Label -eq '北厂' -and $_.Color.G -eq 136 }).Count -ne 1) {throw '自由设计标注或颜色回读失败'}
+    Write-Output 'PASS · 自由设计 .ad · 28 个对象、中文标注、填充颜色'
+}
 $info = [ordered]@{ loader = $assembly.GetName().Name; version = $assembly.GetName().Version.ToString(); files = $rows.Count; objects = $total; status = 'PASS' }
 $info | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root '验证/Designer回读.json') -Encoding utf8NoBOM
 $info

@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 const A=Atlas,{N,B,L,name,title,numeric:num,slots,alternatives,tiers,ids,imported,regionNames,tags,qualifier}=A,D=CATALOG;
-let omit=[],editing=false,capacity=0,farmOpts={};
+let omit=[],editing=false,capacity=0,farmOpts={},grid=null;
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const paths={
@@ -74,7 +74,7 @@ let f=initial(),tab='atlas',panel='overview',pickTier=tiers[4].id,lib='ad',libfi
 let current='101250',mode='dense',chosen=[],fourth=false,miombo=false,electric=false,bonus=0,sourceChoices={},plan,d,calc,focus,original,label,activeSave='';
 let mine=[],library=[],last=[];
 function loadLibrary(){
- mine=saved.imports.map(o=>({...o,plan:A.parseAD(o.doc)}));
+ mine=saved.imports.map(o=>({...o,plan:Stamps.read(o.doc)}));
  library=[...mine,...imported]
 }
 loadLibrary();
@@ -110,11 +110,11 @@ function list(reveal=false){
  el.scrollTop=reveal?s:0;
  if(reveal){const e=el.querySelector('.active');if(e&&(e.offsetTop-el.offsetTop<el.scrollTop||e.offsetTop-el.offsetTop+e.offsetHeight>el.scrollTop+el.clientHeight))el.scrollTop=e.offsetTop-el.offsetTop-20}
 }
-function customizable(){return focus&&['工厂','林地','海岸','住宅','牧场','农田'].includes(focus.kind)&&capacity>1}
+function customizable(){return !grid&&focus&&['工厂','林地','海岸','住宅','牧场','农田'].includes(focus.kind)&&capacity>1}
 function head(){
  const hub=plan.b.find(b=>b.role==='hub');
- const caption=focus?[focus.r,name(focus.id)===label?focus.kind:name(focus.id),hub?name(hub.id)+' R'+hub.rad:plan.type]:['本地原图','Designer v'+original.doc.FileVersion,original.doc.Objects.length+' 个对象'];
- $('#board-head').innerHTML=`<div class="medal">${pic(focus?.id||plan.focus)}</div><div class="grow"><h1 class="truncate" ${focus?'':'translate="no"'} title="${esc(label)}">${esc(label)}</h1><div class="small truncate">${esc(caption.join('　/　'))}</div></div>${ib('favorite',fav(current)?'取消收藏':'收藏这张图','star','fav '+(fav(current)?'selected':''))}${customizable()?btn('editlayout',editing?'完成':omit.length?'选建 '+d.count+'/'+capacity:'选建',editing?'ok':'edit',editing?'primary':'btn'):''}${btn('export','导出','down','btn')}`;
+ const caption=focus?[focus.r,name(focus.id)===label?focus.kind:name(focus.id),hub?name(hub.id)+' R'+hub.rad:plan.type]:original.doc.AtlasGrid?[plan.region,plan.custom?'自由设计':'游戏图章',plan.b.length+' 个对象']:['本地原图','Designer v'+original.doc.FileVersion,original.doc.Objects.length+' 个对象'];
+ $('#board-head').innerHTML=`<div class="medal">${pic(focus?.id||plan.focus)}</div><div class="grow"><h1 class="truncate" ${focus?'':'translate="no"'} title="${esc(label)}">${esc(label)}</h1><div class="small truncate">${esc(caption.join('　/　'))}</div></div>${ib('favorite',fav(current)?'取消收藏':'收藏这张图','star','fav '+(fav(current)?'selected':''))}${customizable()?btn('editlayout',editing?'完成':omit.length?'选建 '+d.count+'/'+capacity:'选建',editing?'ok':'edit',editing?'primary':'btn'):''}${btn('studio','<span>改图</span>','edit','btn draft-button','title="编辑布局" aria-label="编辑布局"')}${focus?ib('ref:'+current,'建筑资料','book','show-ref'):''}${btn('export','导出','down','btn')}`;
  const names={main:focus?.kind==='住宅'?'住宅':focus?'主建筑':'主体',hub:hub?name(hub.id):'管理中心',wh:'仓库',fire:'消防',house:'住宅',module:'附属',canal:'灌渠',field:'农田',pen:'围栏',service:'配套',pump:'采集点',rail:'铁轨',host:'农牧场'};
  const roles=new Set(plan.b.map(b=>b.role));
  $('#legend').innerHTML=Object.keys(names).filter(k=>roles.has(k)).map(k=>`<span><i style="background:${Painter.swatch(plan,k)}"></i>${names[k]} ×${['field','canal'].includes(k)?plan.b.filter(o=>o.role===k).reduce((a,b)=>a+b.w*b.h,0):plan.b.filter(o=>o.role===k).length}</span>`).join('')+`<span><i style="background:${Painter.swatch(plan,'road')}"></i>道路</span>${hub?'<span><i class="circle"></i>作用范围</span>':''}${plan.gaps?.length?'<span><i style="background:#b9ee82"></i>预留林地 ×'+plan.gaps.length+'</span>':''}${plan.b.some(b=>b.front)?'<span><i style="background:#73b7bb"></i>净空水域</span>':''}`;
@@ -152,12 +152,12 @@ function update(keep=false,rec=false){
  focus=N[current];original=library.find(z=>z.id===current);
  if(!focus&&!original){current='101250';focus=N[current]}
  if(focus){
-  const proto=A.plan(focus,mode,farmOpts);
+  const proto=grid?Stamps.read(grid):A.plan(focus,mode,farmOpts);
   const candidates=A.eligible(focus,proto);
   if(rec){if(proto.grove===80){fourth=true;miombo=true}chosen=A.defaults(focus,proto)}
   chosen=chosen.filter(c=>candidates.some(a=>a.id===c)).slice(0,slots(focus,proto,fourth));
   const active=chosen.map(id=>A.cards[id]);
-  plan=active.some(c=>c.field)&&['农田','牧场'].includes(focus.kind)?A.plan(focus,mode,{...farmOpts,field:active.reduce((s,c)=>s+c.field,0)}):proto;
+  plan=!grid&&active.some(c=>c.field)&&['农田','牧场'].includes(focus.kind)?A.plan(focus,mode,{...farmOpts,field:active.reduce((s,c)=>s+c.field,0)}):proto;
   const buildings=plan.b.filter(b=>b.role==='main');capacity=buildings.length;
   if(customizable()){
    plan.positions=buildings;omit=[...new Set(omit)].filter(i=>Number.isInteger(i)&&i>=0&&i<capacity).slice(0,capacity-1);
@@ -172,7 +172,7 @@ function update(keep=false,rec=false){
   }else{omit=[];editing=false}
   calc=A.estimate(focus,plan,active,electric,bonus);
   label=uniqueName(focus)
- }else{plan=original.plan;label=original.name;calc=null;omit=[];editing=false}
+ }else{plan=grid?Stamps.read(grid):original.plan;label=saved.plans.find(s=>s.uid===activeSave)?.title||original.name;calc=null;omit=[];editing=false}
  d=A.diagnostics(plan);
  head();editingBar();inspect(keep);
  const info=[focus?.r,plan.type,d.rect.w+' × '+d.rect.h+' 格',d.count+' 座主体',d.wh+' 座仓库',...chosen.map(name),plan.grove===80&&miombo?'干燥性林地套装':''].filter(Boolean).join('  ·  ');
@@ -181,12 +181,12 @@ function update(keep=false,rec=false){
 function go(id,conf,back=false){
  if(current!==id&&tab==='atlas'&&!back){last.push(snapshot());if(last.length>50)last.shift()}
  if(tab!=='atlas'){f=initial();nav('atlas',false)}
- startPage.remember(id);current=id;editing=false;omit=[...(conf?.omit||[])];chosen=conf?.chosen||[];fourth=!!conf?.fourth;miombo=!!conf?.miombo;mode=conf?.mode||(!conf&&A.groveProfiles[id]?'grove':!conf&&FarmKit.isFarm(N[id])?'wind':'dense');farmOpts={boost:conf?.boost!==false,fertilizer:conf?.fertilizer!==false};electric=!!conf?.electric;bonus=conf?.bonus||0;sourceChoices=conf?.sourceChoices||{};activeSave=conf?.uid||'';panel='overview';
+ startPage.remember(id);current=id;grid=conf?.grid||null;editing=false;omit=[...(conf?.omit||[])];chosen=conf?.chosen||[];fourth=!!conf?.fourth;miombo=!!conf?.miombo;mode=conf?.mode||(!conf&&A.groveProfiles[id]?'grove':!conf&&FarmKit.isFarm(N[id])?'wind':'dense');farmOpts={boost:conf?.boost!==false,fertilizer:conf?.fertilizer!==false};electric=!!conf?.electric;bonus=conf?.bonus||0;sourceChoices=conf?.sourceChoices||{};activeSave=conf?.uid||'';panel='overview';
  update(false,!conf);list(true);
  if(!$('#list .active')){f=initial();filters()}
  if(innerWidth<731)$('#board').scrollIntoView({block:'center'});
 }
-function snapshot(){return {id:current,mode,...farmOpts,omit:[...omit],chosen:[...chosen],fourth,miombo,electric,bonus,sourceChoices:{...sourceChoices},uid:activeSave}}
+function snapshot(){return {id:current,grid:grid||undefined,mode,...farmOpts,omit:[...omit],chosen:[...chosen],fourth,miombo,electric,bonus,sourceChoices:{...sourceChoices},uid:activeSave}}
 function nav(to,redraw=true){
  tab=to;document.body.dataset.page=to;$('#home').hidden=to!=='home';$('#work').hidden=to!=='atlas';$('#other').hidden=to==='atlas'||to==='home';
  for(const b of $$('[data-nav]'))b.classList.toggle('on',b.dataset.nav===tab);
@@ -203,7 +203,7 @@ function link(g,description='',numText=''){
  const n=N[g];return `<button class="linkrow" data-go="${g}">${pic(g)}<span class="grow">${name(g)}<small>${n.r}${description?' · '+esc(description):''}</small></span>${numText}${icon('right')}</button>`
 }
 function card(g,edit=false){
- const c=A.cards[g];return `<button data-act="${edit?'togglecard:'+g:'cards'}" class="cardpick ${edit&&chosen.includes(g)?'on':''}">${art(g,c.rarity)}<span class="grow"><strong>${esc(name(g))}</strong><small>${esc(c.effects.join(' · '))}</small></span>${icon(edit?(chosen.includes(g)?'ok':'zoom'):'right')}</button>`
+ const c=A.cards[g];return `<div class="card-pair"><button data-act="${edit?'togglecard:'+g:'cards'}" class="cardpick ${edit&&chosen.includes(g)?'on':''}">${art(g,c.rarity)}<span class="grow"><strong>${esc(name(g))}</strong><small>${esc(c.effects.join(' · '))}</small></span>${icon(edit?(chosen.includes(g)?'ok':'zoom'):'right')}</button>${ib('ref:'+g,'物品资料','book')}</div>`
 }
 function goodsSummary(){
  const n=focus;
@@ -285,7 +285,7 @@ function construction(){
  html+=sect('建筑清单','list')+[...items.values()].map(([b,count])=>`<div class="tile">${pic(b.id)}<div class="grow">${esc(b.label|| (b.id==='rail'?'铁轨':name(b.id)))}<small>${['field','canal'].includes(b.role)?'单格连片':b.w+' × '+b.h}</small></div><b>× ${count}</b></div>`).join('')+`<p class="note">道路 · ${d.roads} 格</p>`;
  if(n){
   const references=library.filter(z=>z.plan.b.some(b=>b.id===n.id)||z.name+'.ad'===plan.base);
-  if(references.length)html+=sect('关联本地图纸','album')+references.map(a=>btn('open:'+a.id,esc(a.name)+'.ad','map','linkrow','translate="no"')).join('')
+  if(references.length)html+=sect('关联本地图纸','album')+references.map(a=>btn('open:'+a.id,esc(a.name)+(a.doc.AtlasGrid?' · Stamp':'.ad'),'map','linkrow','translate="no"')).join('')
  }
  return html
 }
@@ -296,7 +296,7 @@ function inspect(keep=false){
  const agriculture=FarmKit.isFarm(focus);
  const farmBar=agriculture?`<div class="farmBar">${plan.farm?FarmKit.options(focus).map(([k,g,text])=>check('farm-'+k,art(g)+text,plan[k])).join(''):''}<a href="验证/农牧布局对比.html#${current}" target="_blank" rel="noopener">农牧对比 ↗</a></div>`:focus?.kind==='工厂'?`<div class="industryCompare"><a href="验证/工业排布对比.html#${current}" target="_blank" rel="noopener">${icon('map')} 并排比较布局 ${icon('diagonal')}</a></div>`:'';
  const modes=focus?.kind==='农田'||focus?.kind==='牧场'?['模块强化','基础布局']:focus?.kind==='海岸'?['港务总管','陆上工会']:['紧凑布局','宽松布局'];
- el.innerHTML=`<div class="spec"><div class="row between"><h2 class="row">${icon('map')}${plan.type}</h2><span class="pill ${d.issues.length?'warning':''}">${icon(d.issues.length?'pin':'ok')}${d.issues.length?'需复核 '+d.issues.length+' 项':'格网通过'}</span></div><div class="stats">${metrics.map(([v,t])=>`<div><div class="big">${v}</div><label>${t}</label></div>`).join('')}</div>${A.groveProfiles[focus?.id]?seg('mode',{grove:'一格林地',dense:'常规林地',wide:'宽松留林'},mode):agriculture?seg('mode',{dense:'原强化',wide:'基础',center:'中心对称',wind:'四叶风车'},mode):focus?.kind==='工厂'?seg('mode',{dense:'紧凑',wide:'宽松',center:'中心对称',wind:'四叶风车'},mode):changes?seg('mode',{dense:modes[0],wide:modes[1]},mode):''}${farmBar}</div>${focus?`<div class="tabs">${Object.entries({overview:'布局详情',chain:'产业链',build:'建造清单'}).map(([k,v])=>btn('panel:'+k,v,'',panel===k?'on':'')).join('')}</div>`:''}<div class="scroll">${!focus||panel==='build'?construction():panel==='chain'?chain():overview()}</div><div class="bottom">${btn('back','返回','left','btn',last.length?'':'disabled')}${btn('save',activeSave?'更新方案':'保存方案','save','primary')}</div>`;
+ el.innerHTML=`<div class="spec"><div class="row between"><h2 class="row">${icon('map')}${plan.type}</h2><span class="pill ${d.issues.length?'warning':''}">${icon(d.issues.length?'pin':'ok')}${d.issues.length?'需复核 '+d.issues.length+' 项':'格网通过'}</span></div><div class="stats">${metrics.map(([v,t])=>`<div><div class="big">${v}</div><label>${t}</label></div>`).join('')}</div>${grid?'':A.groveProfiles[focus?.id]?seg('mode',{grove:'一格林地',dense:'常规林地',wide:'宽松留林'},mode):agriculture?seg('mode',{dense:'原强化',wide:'基础',center:'中心对称',wind:'四叶风车'},mode):focus?.kind==='工厂'?seg('mode',{dense:'紧凑',wide:'宽松',center:'中心对称',wind:'四叶风车'},mode):changes?seg('mode',{dense:modes[0],wide:modes[1]},mode):''}${grid?'':farmBar}</div>${focus?`<div class="tabs">${Object.entries({overview:'布局详情',chain:'产业链',build:'建造清单'}).map(([k,v])=>btn('panel:'+k,v,'',panel===k?'on':'')).join('')}</div>`:''}<div class="scroll">${!focus||panel==='build'?construction():panel==='chain'?chain():overview()}</div><div class="bottom">${btn('back','返回','left','btn',last.length?'':'disabled')}${btn('save',activeSave?'更新方案':'保存方案','save','primary')}</div>`;
  el.querySelector('.scroll').scrollTop=scroll
 }
 
@@ -365,7 +365,7 @@ function albumGrid(){
  const html=items.slice(page*per,(page+1)*per).map(x=>{
   if(lib==='ad'){
    const r=A.bounds(x.plan);
-   return `<article class="album"><button class="cover" data-go="${x.id}" aria-label="查看${esc(x.name)}">${thumb(x.plan)}</button><div class="meta row"><div class="grow"><strong class="truncate" translate="no">${esc(x.name)}</strong><div class="small">${r.w} × ${r.h} 格 · AD v${x.doc.FileVersion}</div></div>${ib('fav:'+x.id,'收藏图纸','star',fav(x.id)?'marked':'')}${mine.includes(x)?ib('remove:'+x.id,'移除导入','trash'):''}</div></article>`
+   return `<article class="album"><button class="cover" data-go="${x.id}" aria-label="查看${esc(x.name)}">${thumb(x.plan)}</button><div class="meta row"><div class="grow"><strong class="truncate" translate="no">${esc(x.name)}</strong><div class="small">${r.w} × ${r.h} 格 · ${x.doc.AtlasGrid?(x.doc.custom?'自由设计':'游戏图章'):'AD v'+x.doc.FileVersion}</div></div>${ib('fav:'+x.id,'收藏图纸','star',fav(x.id)?'marked':'')}${mine.includes(x)?ib('remove:'+x.id,'移除导入','trash'):''}</div></article>`
   }
   const {a,i}=x;
   return `<article class="album"><button class="cover" data-act="photo:${i}"><img loading="lazy" decoding="async" src="${assetPath(a)}" alt="${esc(a[0])}"></button><div class="meta row"><div class="grow"><strong class="truncate" translate="no" title="${esc(a[0])}">${esc(a[0])}</strong><small>${esc(a[1])}</small></div>${ib('fav:pic'+i,'收藏参考图','star',fav('pic'+i)?'marked':'')}</div></article>`
@@ -373,7 +373,7 @@ function albumGrid(){
  $('#album-results').innerHTML=html?`<div class="albumgrid">${html}</div><div class="row between">${btn('prev','上一页','left','btn',page?'':'disabled')}<span class="small">第 ${page+1} / ${Math.ceil(items.length/per)} 页 · ${items.length} 份</span>${btn('next','下一页','right','btn',(page+1)*per<items.length?'':'disabled')}</div>`:empty('未找到匹配的图纸')
 }
 function localPage(){
- return `<div class="page paper"><div class="pagehead"><div><h1>本地藏图</h1><div class="sub">原始图纸按导入时的坐标显示，原件保持不变</div></div>${seg('library',{ad:'Designer · '+library.length,images:'布局参考图 · '+D.gallery.length},lib)}</div><div class="row wrap" style="margin-top:15px">${search('libfilter','搜索本地文件名',libfilter)}${lib!=='ad'?select('category',{'':'全部文件夹',...Object.fromEntries(D.gallery.map(a=>[a[1],a[1]]))},category,'参考图文件夹'):btn('import','导入 .ad','upload')}</div><div id="album-results"></div></div>`
+ return `<div class="page paper"><div class="pagehead"><div><h1>本地藏图</h1><div class="sub">原始图纸按导入时的坐标显示，原件保持不变</div></div>${seg('library',{ad:'图纸 · '+library.length,images:'布局参考图 · '+D.gallery.length},lib)}</div><div class="row wrap" style="margin-top:15px">${search('libfilter','搜索本地文件名',libfilter)}${lib!=='ad'?select('category',{'':'全部文件夹',...Object.fromEntries(D.gallery.map(a=>[a[1],a[1]]))},category,'参考图文件夹'):btn('import','导入文件','upload')}${btn('stamps','游戏图章','box','primary')}</div><div id="album-results"></div></div>`
 }
 function examplePage(){
  const group=A.example(pickTier),{label,steps,note,supply}=group;
@@ -399,6 +399,7 @@ function minePage(){
    const hide=new Set(s.omit||[]);
    A.exclude(p,new Set(p.b.filter(b=>b.role==='main').filter((b,i)=>hide.has(i))))
   }
+  if(s.grid)p=Stamps.read(s.grid);
   const dim=p&&A.bounds(p);
   return `<article class="saved"><button data-act="load:${s.uid}" aria-label="打开${esc(s.title)}" class="cover">${p?thumb(p,540):icon('map')}</button><div class="grow"><strong translate="no">${esc(s.title)}</strong><div><small>${esc(n?n.r+' · '+name(n.id):o?.name||'原图缺失')} · ${s.date} · ${s.chosen.length} 件物品</small></div>${dim?`<small>${p.type} · ${dim.w} × ${dim.h} 格</small>`:''}${s.note?'<p translate="no">'+esc(s.note)+'</p>':''}</div>${btn('load:'+s.uid,'打开','map')}${ib('delete:'+s.uid,'删除方案','trash','danger')}</article>`
  }).join('');
@@ -407,9 +408,11 @@ function minePage(){
   if(!n&&!o&&!a)return '';
   return `<div class="saved">${a?`<img class="pic" src="${assetPath(a)}" alt="">`:pic(n?.id||o.plan.focus)}<div class="grow"><strong ${n?'':'translate="no"'}>${esc(n?name(n.id):a?a[0]:o.name)}</strong><div class="small">${n?n.r+' · '+n.kind:a?'图片 · '+esc(a[1]):'Anno Designer'}</div></div>${btn(a?'photo:'+id.slice(3):'open:'+id,'打开','map')}${ib('fav:'+id,'取消收藏','star','marked')}</div>`
  }).join('');
- return `<div class="page paper"><div class="pagehead"><div><h1>我的方案</h1><div class="sub">${volatile?'浏览器存储不可用，关闭前请导出备份':(window.chrome?.webview?'保存在本机。可导入网页版的方案备份。':'保存在当前浏览器。可导出备份迁移方案和收藏。')}</div></div><div class="row wrap">${btn('import','导入备份','upload')}${btn('backup','导出备份','down','primary')}</div></div><div class="row" style="margin:16px 0">${seg('sub',{plans:'已保存 · '+saved.plans.length,favorites:'收藏夹 · '+saved.fav.length,examples:'配套示例 · '+tiers.length},sub)}</div>${sub==='examples'?examplePage():sub==='plans'?(plans||guidedStart()):favs||empty('点击图纸旁的星标加入收藏。',btn('browse','浏览图册','map','primary'))}</div>`
+ return `<div class="page paper"><div class="pagehead"><div><h1>我的方案</h1><div class="sub">${volatile?'浏览器存储不可用，关闭前请导出备份':(window.chrome?.webview?'保存在本机。可导入网页版的方案备份。':'保存在当前浏览器。可导出备份迁移方案和收藏。')}</div></div><div class="row wrap">${window.AtlasSave?btn('batch','批量安装','box'):''}${btn('import','导入备份','upload')}${btn('backup','导出备份','down','primary')}</div></div><div class="row" style="margin:16px 0">${seg('sub',{plans:'已保存 · '+saved.plans.length,favorites:'收藏夹 · '+saved.fav.length,examples:'配套示例 · '+tiers.length},sub)}</div>${sub==='examples'?examplePage():sub==='plans'?(plans||guidedStart()):favs||empty('点击图纸旁的星标加入收藏。',btn('browse','浏览图册','map','primary'))}</div>`
 }
 function renderPage(){
+ if(tab==='reference'){reference.draw();return}
+ if(tab==='community'){workshop.page();return}
  const box=$('#other');box.innerHTML=tab==='tiers'?people():tab==='local'?localPage():minePage();
  if(tab==='local')albumGrid();box.scrollTop=0;
 }
@@ -439,18 +442,28 @@ function confirmDelete(id,imp){
  const nm=imp?mine.find(o=>o.id===id)?.name:saved.plans.find(p=>p.uid===id)?.title;
  modal('移除确认',`<p class="note">移除「${esc(nm)}」${imp?'及关联方案和收藏，磁盘上的原始 .ad 文件会保留':''}？</p><div class="right-end">${btn('close','取消')}${btn((imp?'removeok:':'deleteok:')+id,'确认移除','trash','btn danger')}</div>`)
 }
-function handleBackup(v){
+async function handleBackup(v,preview=false){
  if(![v?.imports,v?.plans,v?.fav].every(Array.isArray))throw Error('无效的备份');
  const map=new Map();
- const adds=v.imports.map(o=>{A.parseAD(o.doc);const id='usr'+uid();map.set(o.id,id);return {id,name:String(o.name).slice(0,120),doc:o.doc}});
+ const adds=v.imports.map(o=>{Stamps.read(o.doc);const id='usr'+uid();map.set(o.id,id);return {id,name:String(o.name).slice(0,120),doc:o.doc}});
  const resolve=x=>map.get(x)||String(x);
  const usable=id=>Object.hasOwn(N,id)||imported.some(z=>z.id===id)||adds.some(z=>z.id===id);
  const plans=v.plans.map(z=>{
   const id=resolve(z.id);
   if(!usable(id))throw Error('备份包含未知节点');
   const src={};for(const [k,g] of Object.entries(z.sourceChoices||{}))if(/^[旧新世界安贝沙北极0-9]+$/.test(k)&&Object.hasOwn(N,g))src[k]=String(g);
-  return {uid:uid(),id,omit:Array.isArray(z.omit)?z.omit.filter(Number.isInteger):[],title:String(z.title).slice(0,72),note:String(z.note||'').slice(0,3500),chosen:(z.chosen||[]).filter(g=>Object.hasOwn(A.cards,g)).map(String).slice(0,4),miombo:!!z.miombo,mode:z.mode==='grove'&&A.groveProfiles[id]?'grove':z.mode==='wide'||(['工厂','农田','牧场'].includes(N[id]?.kind)&&['center','wind'].includes(z.mode))?z.mode:'dense',boost:z.boost!==false,fertilizer:z.fertilizer!==false,electric:!!z.electric,fourth:!!z.fourth,bonus:Math.min(1000,Math.max(-100,Number(z.bonus)||0)),sourceChoices:src,date:new Date().toLocaleDateString(L10n.lang)}
+  const layout=z.grid?Stamps.grid(Stamps.read(z.grid)):undefined;
+  if(layout&&Object.hasOwn(N,id)&&layout.focus!==id)throw Error('无效的布局数据');
+  return {uid:uid(),id,grid:layout,omit:Array.isArray(z.omit)?z.omit.filter(Number.isInteger):[],title:String(z.title).slice(0,72),note:String(z.note||'').slice(0,3500),chosen:(z.chosen||[]).filter(g=>Object.hasOwn(A.cards,g)).map(String).slice(0,4),miombo:!!z.miombo,mode:z.mode==='grove'&&A.groveProfiles[id]?'grove':z.mode==='wide'||(['工厂','农田','牧场'].includes(N[id]?.kind)&&['center','wind'].includes(z.mode))?z.mode:'dense',boost:z.boost!==false,fertilizer:z.fertilizer!==false,electric:!!z.electric,fourth:!!z.fourth,bonus:Math.min(1000,Math.max(-100,Number(z.bonus)||0)),sourceChoices:src,date:new Date().toLocaleDateString(L10n.lang)}
  });
+ if(preview){
+  const s=plans[0];
+  if(plans.length!==1||adds.length>1||v.fav.length||adds.some(a=>a.id!==s.id))throw Error('无效的布局数据');
+  const n=N[s.id];
+  const scene=s.grid?Stamps.read(s.grid):n?A.plan(n,s.mode,{field:s.chosen.reduce((a,g)=>a+(A.cards[g]?.field||0),0),boost:s.boost,fertilizer:s.fertilizer}):Stamps.read(adds[0].doc);
+  if(!s.grid&&s.omit.length)A.exclude(scene,new Set(scene.b.filter(b=>b.role==='main').filter((b,i)=>s.omit.includes(i))));
+  if(!await workshop.preview(scene,s.title))return false
+ }
  saved.imports.push(...adds);saved.plans.push(...plans);
  saved.fav=[...new Set(saved.fav.concat(v.fav.map(resolve).filter(id=>usable(id)||/^pic\d+$/.test(id)&&D.gallery[+id.slice(3)])))];
 }
@@ -459,8 +472,13 @@ async function handleFiles(files){
  for(const file of files){
   try{
    if(file.size>22*1024*1024)throw Error('文件过大');
-   const data=JSON.parse((await file.text()).replace(/^\uFEFF/,''));
-   if(data.app==='AnnoAtlas'&&data.v===1){handleBackup(data.payload);backup=true}
+   const raw=new Uint8Array(await file.arrayBuffer());
+   if(raw[0]===120){
+    const doc=Stamps.fromStamp(await StampFormat.unpack(raw));
+    saved.imports.unshift({id:'usr'+uid(),name:file.name.slice(0,120),doc});count++;continue
+   }
+   const data=JSON.parse(new TextDecoder().decode(raw));
+   if(data.app==='AnnoAtlas'&&data.v===1){if(await handleBackup(data.payload,/\.atlas\.json$/i.test(file.name))===false)continue;backup=true}
    else{A.parseAD(data);saved.imports.unshift({id:'usr'+uid(),name:file.name.replace(/\.ad$/i,'').slice(0,120),doc:data})}
    count++
   }catch(e){errors.push(file.name+' · '+e.message)}
@@ -474,9 +492,9 @@ async function handleFiles(files){
  if(errors.length)modal('部分文件未导入',errors.map(t=>`<p class="note">${esc(t)}</p>`).join(''))
 }
 function help(){
- modal('图册说明与资料来源',`<div class="help">${window.chrome?.webview?'<h3>桌面版 · 个人离线使用</h3><p>我的方案与网页版分开保存。可将网页版导出的 JSON 备份拖到这里，或在“我的方案”中导入。桌面版可直接导出 .ad、PNG 和 CSV。</p>':''}<h3>PC 原版沙盒 · 四季内容</h3><p>按官方 GU 18.4 的内容范围整理，覆盖 14 个阶级。旧世界与特里劳尼海角共用规则。仅收录常规沙盒产业、特殊来源、住宅与相关服务，未纳入模组、独立剧本、建设阶段和任务变体。</p>
+ modal('图册说明与资料来源',`<div class="help">${btn('tutorial','快速上手','book','primary')}${window.chrome?.webview?'<h3>桌面版 · 个人离线使用</h3><p>我的方案与网页版分开保存。可将网页版导出的 JSON 备份拖到这里，或在“我的方案”中导入。桌面版可直接导出 .ad、PNG 和 CSV。</p>':''}<h3>PC 原版沙盒 · 四季内容</h3><p>按官方 GU 18.4 的内容范围整理，覆盖 14 个阶级。旧世界与特里劳尼海角共用规则。仅收录常规沙盒产业、特殊来源、住宅与相关服务，未纳入模组、独立剧本、建设阶段和任务变体。</p>
  <p>每个阶级都有一组分步示例，可在“阶级需求”或“我的方案 → 配套示例”里查看，能单独打开或保存整组。</p><h3>如何读图</h3><p>每小格对应游戏一格。虚圆以工会或北极小屋中心 15 格、市政厅或港务总管办公室中心 20 格估算。仅当装入适用物品时才有效。图上点位按中心判定，临界建筑和双切请看游戏高亮。格网检查包含占地、主建筑道路连通和指定圆心距离。供暖、电网、消防、林木、灌溉、公交、仓库运力与地形由实际岛屿决定。</p>
- <p>在图上滚轮缩放、拖动平移、双击复位。工具栏可切换作用范围、网格、图标和编号。按 / 搜索。点“选建”可指定厂数、按产量反推或逐栋移除。农田、围栏和农场模块随主楼增减，仓库和道路保留。切换紧凑与宽松布局会重置选建位置。图纸支持导出 PNG 和 Designer v4 .ad，原图按原有版本导出。缺少预设时用标注块代替，铁路为占位。图纸不能导入游戏存档。</p>
+ <p>在图上滚轮缩放、拖动平移、双击复位。工具栏可切换作用范围、网格、图标和编号。按 / 搜索。点“选建”可指定厂数、按产量反推或逐栋移除。农田、围栏和农场模块随主楼增减，仓库和道路保留。切换紧凑与宽松布局会重置选建位置。图纸支持导出 PNG 和 Designer v4 .ad，原图按原有版本导出。在 .ad 中用标注块表示铁路和缺少预设的建筑。游戏图章支持铁轨和大图分块。</p>
  <p>农田与牧场默认显示四叶风车。切换中心对称或四叶风车后，可按配方勾选拖拉机、肥料筒仓或饲料筒仓。悬停查看同组建筑与田地。<a href="验证/农牧布局对比.html" target="_blank" rel="noopener">农牧布局对比</a>可查看核心与完整图纸。</p>
  <p>工业图可在紧凑、宽松、中心对称、四叶风车之间切换。AD 按钮控制 Designer 配色。图标与编号可叠加。打开<a href="验证/工业排布对比.html" target="_blank" rel="noopener">工业布局对比</a>可并排查看图纸。</p>
  <h3>计算与限制</h3><p>满负荷理论值按基础周期、产量、供电和已选物品估算。只自动处理直接生产力、换料、额外产物、直接供电与常用农场模块。启用第四槽需对应宫殿政策和道路覆盖。临时效果、特殊条件、宫殿加成及工作时间请另行核对。阶级需求只列出居民消费的商品。图纸筛选包含这些商品的上游原料，未模拟解锁顺序和人口消费速度。庄园、地标及部分公共建筑仅示意接路和占位。</p>
@@ -503,7 +521,7 @@ function exportModal(){
  const jpgTitle=FarmKit.isFarm(focus)?'查看原强化布局 JPG':'查看默认布局 JPG';
  const jpgLink=!path?'':(window.AtlasSave||L10n.lang!=='zh-CN')?btn('sheet',jpgTitle,'album','sheetLink','id="defaultJpg"'):`<a href="${path}" target="_blank" rel="noopener" id="defaultJpg">${jpgTitle}</a>`;
  const links=`<div class="row wrap small" style="gap:16px">${focus?.kind==='工厂'?`<a href="验证/工业排布对比.html#${current}" target="_blank" rel="noopener">并排比较四种布局</a>`:''}${FarmKit.isFarm(focus)?`<a href="验证/农牧布局对比.html#${current}" target="_blank" rel="noopener">并排比较农牧图</a>`:''}${jpgLink}<a href="图纸全集/图纸索引.csv" download>全部图纸索引</a><a href="图纸全集/阶级需求对照.csv" download>阶级需求对照表</a><a href="图纸全集/阶级配套示例.csv" download>阶级配套示例</a></div>`;
- modal('导出 · '+label,`<div class="note">${d.rect.w} × ${d.rect.h} 格 · ${d.count} 个主体 · ${d.roads} 格道路</div><div class="row wrap">${btn('png','高清图纸 PNG','album','primary')}${btn('ad','Anno Designer .ad','map')}${btn('parts','施工清单 CSV','list')}</div><p class="note">PNG 保留图层设置，按完整画布输出。.ad 供 Anno Designer 查看，不修改游戏或存档。</p>${tagged.length?'<div class="tip">部分内容在 Designer 9.4 中使用自定义块，包括 '+esc(tagged.join('、'))+'。</div>':''}${links}`)
+ modal('导出 · '+label,`<div class="studio-launch"><div class="grow"><strong>Anno 1800 · Stamp</strong><small>${Stamps.hasDam(plan)?Stamps.damLabel:'游戏内复用当前布局'}</small></div>${btn('stamp','游戏图章','box','primary')}</div><div class="note">${d.rect.w} × ${d.rect.h} 格 · ${d.count} 个主体 · ${d.roads} 格道路</div><div class="row wrap">${btn('png','高清图纸 PNG','album','primary')}${btn('ad','Anno Designer .ad','map')}${btn('parts','施工清单 CSV','list')}${btn('share','分享单张方案','route')}${btn('contribute','玩家投稿','upload')}</div><div class="note">只包含当前图纸和配置，省略个人备注与收藏。</div><p class="note">PNG 保留图层设置，按完整画布输出。.ad 供 Anno Designer 查看，不修改游戏或存档。</p>${tagged.length?'<div class="tip">部分内容在 Designer 9.4 中使用自定义块，包括 '+esc(tagged.join('、'))+'。</div>':''}${links}`)
 }
 function exportName(){
  if(!focus)return label;
@@ -531,9 +549,79 @@ function parts(){
  download(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}),exportName()+'-'+L10n.text('施工清单')+'.csv')
 }
 
+const studio=Studio.mount({modal,icon,esc,btn,thumb,download,handleFiles,select,toast});
+function editedEstimate(p){
+ if(!focus?.sec)return '';
+ const result=A.estimate(focus,p,chosen.map(id=>A.cards[id]),electric,bonus);
+ return result.output.length?num(result.output[0][1])+' '+L10n.text('吨 / 分钟'):''
+}
+function saveEdited(layout,drawingName){
+ const item={...snapshot(),grid:layout,omit:[],title:(drawingName&&drawingName!==label?drawingName:label+' · '+L10n.text('自定义布局')).slice(0,72),note:'',date:new Date().toLocaleDateString(L10n.lang),uid:uid()};
+ saved.plans.unshift(item);
+ if(!persist()){
+  saved.plans.shift();$('#ed-notice').textContent=L10n.text('存储空间不足，请先导出备份');return
+ }
+ dialog.close();go(item.id,item);toast('方案已保存，可在「我的方案」中打开')
+}
+function design(first=''){
+ studio.editor(null,'',(doc,title)=>{
+  const id='usr'+uid(),item={id,name:title,doc};
+  const copy={uid:uid(),title,id,chosen:[],omit:[],mode:'dense',sourceChoices:{},note:'',date:new Date().toLocaleDateString(L10n.lang)};
+  saved.imports.unshift(item);saved.plans.unshift(copy);
+  if(!persist()){
+   saved.imports.shift();saved.plans.shift();$('#ed-notice').textContent=L10n.text('存储空间不足，请先导出备份');return
+  }
+  loadLibrary();dialog.close();go(id,copy);toast('方案已保存，可在「我的方案」中打开')
+ },()=>'',first)
+}
+function eligibleNow(){return new Set(focus?A.eligible(focus,plan).map(c=>c.id):[])}
+function wear(id){
+ if(!focus||!eligibleNow().has(id))return '不适用于当前布局';
+ if(chosen.includes(id)){chosen=chosen.filter(g=>g!==id);update(true);return '已卸下'}
+ if(chosen.some(g=>A.clash(A.cards[g],A.cards[id])))return '物品效果冲突';
+ if(chosen.length>=slots(focus,plan,fourth))return '槽位已满，请先卸下一件';
+ chosen=[...chosen,id];update(true);return '已装入当前布局'
+}
+const reference=Reference.mount({esc,icon,nav,fit:eligibleNow,apply:wear,current:()=>({focus,chosen}),design});
+const workshop=Workshop.mount({esc,icon,btn,modal,thumb,current:()=>({plan,label})});
+function sharePlan(){
+ const conf={...snapshot(),title:saved.plans.find(s=>s.uid===activeSave)?.title||label,note:'',uid:undefined};
+ const imports=[];
+ if(!original&&plan.base&&!conf.grid){conf.grid=Stamps.grid(plan);conf.omit=[]}
+ if(original){
+  const doc=Stamps.grid(plan);
+  try{Stamps.read(doc)}catch(e){toast(e.message);return}
+  conf.id='shared';imports.push({id:conf.id,name:label,doc});
+  if(grid)delete conf.grid
+ }
+ dump({app:'AnnoAtlas',v:1,payload:{plans:[conf],imports,fav:[]}},exportName()+'.atlas.json');if(!dialog.querySelector('[data-act="ws-image"]'))dialog.close()
+}
+function batchItems(){
+ const mine=saved.plans.map(s=>{
+  const n=N[s.id],o=library.find(v=>v.id===s.id);
+  return {id:n?.id||o?.plan.focus,title:s.title,fixed:(s.grid||o?.plan)?.b?.some(b=>b.id==='6006'),kind:'已保存',region:n?.r||o?.plan.region||N[o?.plan.focus]?.r,get(){
+   if(s.grid)return Stamps.read(s.grid);
+   if(!n)return o.plan;
+   const field=s.chosen.reduce((a,g)=>a+(A.cards[g]?.field||0),0);
+   const p=A.plan(n,s.mode,{field,boost:s.boost,fertilizer:s.fertilizer}),hide=new Set(s.omit);
+   A.exclude(p,new Set(p.b.filter(b=>b.role==='main').filter((b,i)=>hide.has(i))));return p
+  }}
+ });
+ return mine.concat(index.map(n=>({id:n.id,title:uniqueName(n),region:n.r,kind:n.kind,get:()=>A.plan(n,FarmKit.isFarm(n)?'wind':undefined)})))
+}
 function action(value){
  const [act,k]=value.split(':');
  switch(act){
+ case 'studio':studio.editor(plan,label,saveEdited,editedEstimate);break;
+ case 'blank':design();break;
+ case 'ref':dialog.close();reference.open(k);break;
+ case 'tutorial':workshop.tutorial();break;
+ case 'contribute':workshop.contribute();break;
+ case 'launch-demo':dialog.close();go('101250',{mode:'wind',chosen:A.defaults(N['101250'],A.plan(N['101250'],'wind'))});break;
+ case 'stamp':studio.stamp(plan,label);break;
+ case 'stamps':studio.library();break;
+ case 'batch':studio.batch(batchItems());break;
+ case 'share':sharePlan();break;
  case 'home':nav('home');break;
  case 'close':dialog.close();break;
  case 'help':help();break;
@@ -611,14 +699,14 @@ function action(value){
   const file=L10n.text(A.drawingName(focus))+'.jpg';
   $('#defaultSheet canvas').toBlob(blob=>download(blob,file),'image/jpeg',.94);break
  }
- case 'ad':dump(original?.doc||A.toAD(plan),exportName()+'.ad');dialog.close();break;
- case 'png':{const file=exportName()+'.png';dialog.close();Painter.png().then(b=>{if(b)download(b,file);else toast('导出失败，请重试')});break}
+ case 'ad':dump(!grid&&original?.doc.FileVersion?original.doc:A.toAD(plan),exportName()+'.ad');dialog.close();break;
+ case 'ws-image':case 'png':{const file=exportName()+'.png';if(act==='png')dialog.close();Painter.png().then(b=>{if(b)download(b,file);else toast('导出失败，请重试')});break}
  case 'parts':parts();dialog.close();break
  }
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||b.disabled)return;
- if(b.dataset.nav){nav(b.dataset.nav);return}
+ if(b.dataset.nav){if(dialog.open)dialog.close();nav(b.dataset.nav);return}
  if(b.dataset.go){
   const fromNeed=tab==='tiers'&&dialog.contains(b);
   dialog.close();
@@ -666,6 +754,6 @@ document.addEventListener('keydown',e=>{
  if(e.key==='0'&&tab==='atlas')Painter.reset()
 });
 document.addEventListener('dragover',e=>e.preventDefault());
-document.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files.length){dialog.close();handleFiles([...e.dataTransfer.files])}});
+document.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files.length){if(dialog.open&&dialog.classList.contains('designer-window')){toast('请先保存或关闭编辑器');return}dialog.close();handleFiles([...e.dataTransfer.files])}});
 filters();update(false,true);nav(location.hash==='#atlas'?'atlas':'home',false)
 })();

@@ -5,8 +5,8 @@ const {bank,index}=root.DESIGNER,D=root.CATALOG,A=root.Atlas;
 const paths=new Map(Object.keys(bank).map(k=>[k.toLowerCase(),k]));
 const colors={main:'#9370db',hub:'#ee82ee',wh:'#9acd32',road:'#a9a9a9',fire:'#ff0000',module:'#40e0d0',field:'#edaa54',house:'#aecbda',service:'#c5ab85',pen:'#c6da86',rail:'#8d8d8d',pump:'#b6c7ca',host:'#98fb98'};
 function source(p,b){
- if(p.type==='本地图纸'&&b.originalIcon){
-  const key=paths.get(b.originalIcon.toLowerCase());
+ if((p.type==='本地图纸'||p.custom)&&b.originalIcon){
+  const key=paths.get(b.originalIcon.toLowerCase())||(Object.hasOwn(bank,b.originalIcon)?b.originalIcon:null);
   if(key)return key
  }
  return index[b.id]
@@ -23,7 +23,7 @@ function badge(p,b){
  if(id&&id!=='270042')return {id,role:'goods'}
 }
 function fill(p,b){
- if(p.type==='本地图纸'&&b.originalColor)return b.originalColor;
+ if((p.type==='本地图纸'||p.type==='自定义布局'||p.custom)&&b.originalColor)return b.originalColor;
  if(b.role==='canal')return '#64c5ed';
  const type=A.N[p.focus]?.kind;
  if(type==='农田'||type==='牧场'){
@@ -100,6 +100,23 @@ function reserves(c,p,{x0,y0,u,hover}){
  }
  c.restore()
 }
+function trackTiles(p){return new Set(p.b.filter(b=>b.role==='rail').map(b=>A.key(b.x,b.y)))}
+function track(c,b,tiles,x,y,u){
+ const neighbor=(i,j)=>tiles.has(A.key(b.x+i,b.y+j));
+ const vertical=neighbor(0,-1)||neighbor(0,1),horizontal=neighbor(-1,0)||neighbor(1,0);
+ c.save();c.translate(x+u/2,y+u/2);c.scale(u,u);
+ c.fillStyle='#9b866c';c.fillRect(-.5,-.5,1,1);
+ function draw(){
+  c.fillStyle='#675139';for(const d of [-.34,0,.34])c.fillRect(d-.055,-.43,.11,.86);
+  for(const d of [-.2,.2]){
+   c.fillStyle='#292e2f';c.fillRect(-.5,d-.063,1,.126);
+   c.fillStyle='#d4d4c9';c.fillRect(-.5,d-.037,1,.033)
+  }
+ }
+ if(horizontal||!vertical)draw();
+ if(vertical){c.rotate(Math.PI/2);draw()}
+ c.restore()
+}
 function paint(c,p,{x0,y0,u,icons=true,radius=false,grid=true,serial=false,hover=null,editing=false}){
  const X=x=>x0+x*u,Y=y=>y0+y*u,sw=Math.max(.43,Math.min(u*.047,3.2)),line='#181619';
  c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
@@ -108,7 +125,7 @@ function paint(c,p,{x0,y0,u,icons=true,radius=false,grid=true,serial=false,hover
  c.fillStyle=colors.road;c.strokeStyle=line;c.beginPath();
  for(const key of p.roads){const [x,y]=A.pos(key);c.rect(X(x),Y(y),u,u)}
  c.fill();if(grid)c.stroke();
- const sprites=[];
+ const sprites=[],tracks=trackTiles(p);
  for(const b of p.b){
   const x=X(b.x),y=Y(b.y),w=u*b.w,h=u*b.h;
   if(x+w<0||y+h<0)continue;
@@ -130,9 +147,7 @@ function paint(c,p,{x0,y0,u,icons=true,radius=false,grid=true,serial=false,hover
     c.restore()
    }
   }
-  if(b.role==='rail'){
-   c.fillStyle='#272729';for(const y1 of [.26,.68])c.fillRect(x,y+y1*u,w,.09*u);
-  }
+  if(b.role==='rail')track(c,b,tracks,x,y,u);
   if(hover&&(hover===b||hover.group&&b.group===hover.group)){
    c.fillStyle='#fff7bf4f';c.fillRect(x,y,w,h);
    c.strokeStyle='#ffe399';c.lineWidth=sw*2;c.strokeRect(x+sw,y+sw,w-2*sw,h-2*sw)
@@ -163,8 +178,14 @@ function paint(c,p,{x0,y0,u,icons=true,radius=false,grid=true,serial=false,hover
     c.fillStyle='#fff7de';c.strokeStyle='#47371d';c.lineWidth=Math.max(.35,sw*.6);
     c.beginPath();c.arc(mx,my,.54*a,0,Math.PI*2);c.fill();c.stroke();c.drawImage(good,mx-a/2,my-a/2,a,a)
    }
-  }else if(!im&&b.label&&size>18){
+  }
+  if(b.label&&size>18&&(!im||!icons)){
    c.fillStyle='#211d27';c.font='bold '+Math.min(14,size*.25)+'px "Microsoft YaHei"';c.textAlign='center';c.textBaseline='middle';c.fillText(b.label,x+w/2,y+h/2,w*.92)
+  }
+  if(b.label&&icons&&im&&size>28){
+   c.save();c.font='600 '+Math.min(14,Math.max(9,size*.19))+'px "Microsoft YaHei"';
+   c.textAlign='center';c.textBaseline='bottom';c.lineWidth=3;c.strokeStyle='#fffae9';
+   c.strokeText(b.label,x+w/2,y+h-2,w*.9);c.fillStyle='#162e36';c.fillText(b.label,x+w/2,y+h-2,w*.9);c.restore()
   }
   if(serial&&b.role==='main'&&size>=19){
    const r=Math.min(19,Math.max(6,.143*size)),mx=icons?x+r+sw*1.4:x+w/2,my=icons?y+r+sw*1.4:y+h/2;
@@ -185,5 +206,5 @@ async function sheet(canvas,p,opts={}){
  canvas.dataset.drawn=String(drawn);canvas.dataset.buildings=String(p.b.length);
  return canvas
 }
-root.DesignerArt={image,ready,paint,sheet,fill,colors,url,reserves};
+root.DesignerArt={track,trackTiles,image,ready,paint,sheet,fill,colors,url,reserves};
 })(globalThis);

@@ -19,7 +19,7 @@ function mount({icon,go,renderEntry,index,words,tiers,key,name,uniqueName,enterQ
  }).join('');
  home.innerHTML=`<div class="hero">
   <div class="front">
-   <div class="engraving"><span></span>ANNO 1800<span></span></div>
+   <div class="engraving"><span></span> ANNO 1800　/　ATLAS　1.4.2 <span></span></div>
    <h1>工会布局图册</h1>
    <div class="subtitle">${CATALOG.nodes.length} 个布局节点<i></i>${tiers.length} 个居民阶级<i></i>4 大区域</div>
    <form id="jump" role="search">
@@ -27,6 +27,7 @@ function mount({icon,go,renderEntry,index,words,tiers,key,name,uniqueName,enterQ
     <div id="matches" hidden></div>
    </form>
    <div class="recent"><b></b><div></div></div>
+   <div class="home-actions"><button data-act="blank">${icon('edit')}自由设计</button><button data-nav="reference">${icon('book')}资料库</button><button data-act="tutorial">${icon('right')}快速上手</button></div>
   </div>
  </div>
  <div class="promenade">

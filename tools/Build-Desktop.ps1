@@ -1,5 +1,5 @@
 #Requires -Version 7
-param([switch]$ReuseBundle)
+param([switch]$ReuseBundle,[switch]$Public,[string]$OutputName='纪元1800布局管理系统.exe')
 $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -27,19 +27,25 @@ if (!$ReuseBundle) {
     try {
         $runtimeModules = Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\node\node_modules'
         if (Test-Path -LiteralPath $runtimeModules) { $env:NODE_PATH = "$runtimeModules;$envBefore" }
-        foreach ($task in @('desktop_media.cjs','compile_comparison.cjs','compile_farms.cjs')) {
+        & $python -X utf8 (Join-Path $PSScriptRoot 'build_reference.py')
+        if ($LASTEXITCODE -ne 0) { throw '资料库生成失败' }
+        foreach ($task in @('reference_art.cjs','desktop_media.cjs','compile_comparison.cjs','compile_farms.cjs')) {
             & node (Join-Path $PSScriptRoot $task) --desktop
             if ($LASTEXITCODE -ne 0) { throw "资源检查失败 $task" }
         }
     } finally { $env:NODE_PATH = $envBefore }
     & $python -X utf8 (Join-Path $PSScriptRoot 'localize.py')
     if ($LASTEXITCODE -ne 0) { throw '多语言数据生成失败' }
-    & $python -X utf8 (Join-Path $PSScriptRoot 'desktop_bundle.py')
+    $bundleFlags = if ($Public) { @('--public') } else { @() }
+    & $python -X utf8 (Join-Path $PSScriptRoot 'desktop_bundle.py') @bundleFlags
     if ($LASTEXITCODE -ne 0) { throw '资源包生成失败' }
 }
-$target = Join-Path $root '纪元1800布局管理系统.exe'
+if ($Public -and $ReuseBundle) { throw '公开包需要重新核验素材。' }
+if ([IO.Path]::GetFileName($OutputName) -ne $OutputName -or [IO.Path]::GetExtension($OutputName) -ne '.exe') { throw '需要 EXE 文件名' }
+$target = Join-Path $root $OutputName
 $outputFile = Join-Path $PSScriptRoot 'build\Atlas.exe'
 $argsList += @("/resource:$PSScriptRoot\build\Atlas.zip,Atlas.zip","/win32manifest:$PSScriptRoot\Atlas.manifest","/win32icon:$PSScriptRoot\Atlas.ico","/out:$outputFile","$PSScriptRoot\Desktop.cs")
+$argsList += "$PSScriptRoot\StampLibrary.cs"
 & $csc @argsList
 if ($LASTEXITCODE -ne 0) {throw '桌面程序编译失败'}
 [System.IO.File]::Move($outputFile,$target,$true)

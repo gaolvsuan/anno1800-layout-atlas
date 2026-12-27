@@ -14,6 +14,11 @@ const hubFor=n=>n.r==='北极'?AL:n.kind==='海岸'?HM:['住宅','公共服务',
 const byIdentifier=Object.create(null);
 for(const [id,b] of Object.entries(B)) if(!b.custom&&b.identifier!=='Unknown Object')byIdentifier[b.identifier.toLowerCase()]??=id;
 for(const id of ['1010463','101275','1010462','1010464','24794'])byIdentifier[B[id].identifier.toLowerCase()]=id;
+function registerBrush(id,b){
+ if(!/^\d+$/.test(id)||B[id])return;
+ B[id]=b;
+ if(b.identifier)byIdentifier[b.identifier.toLowerCase()]??=id
+}
 const dims=b=>[Math.min(b.w,b.h),Math.max(b.w,b.h)].join('x');
 const cx=b=>b.x+b.w/2,cy=b=>b.y+b.h/2;
 const dist=(a,b)=>Math.hypot(cx(a)-cx(b),cy(a)-cy(b));
@@ -52,6 +57,7 @@ function readPair(v,dim=false){
  if(a.length!==2||a.some(x=>!Number.isSafeInteger(x)||Math.abs(x)>100000||(dim&&(x<=0||x>512))))throw Error('坐标或尺寸无效');
  return a
 }
+const atlasRoles=new Set('main house wh hub service fire field pen module host pump rail canal'.split(' '));
 function parseAD(doc){
  if(![3,4].includes(+doc?.FileVersion)||!Array.isArray(doc.Objects)||!doc.Objects.length||doc.Objects.length>60000)throw Error('支持含 1 至 60000 个对象的 Anno Designer v3 / v4 文件');
  const {p,put}=sheet({id:''});p.type='本地图纸';
@@ -64,17 +70,34 @@ function parseAD(doc){
   let id=token==='watercanal'?'canal':byIdentifier[token]||'unknown';
   if(token==='hacienda universal farm blank'&&a.Icon)id=nodes.find(n=>n.hacienda&&n.kind==='农田'&&root.DESIGNER?.index[n.id]===a.Icon)?.id||id;
   if(typeof a.Label==='string'&&Object.hasOwn(B,a.Label.split(' · ')[0]))id=a.Label.split(' · ')[0];
-  const role=hubType[id]?'hub':a.Template==='Warehouse'?'wh':/Institution/.test(a.Template)?'fire':id==='canal'?'canal':id==='114751'?'service':/Farmfield|FactoryModuleElectric/.test(a.Template)||['8026','5464','5815'].includes(id)?(w===1&&h===1?'field':'pen'):N[id]?.kind==='农场模块'||/BuffFactoryModule/.test(a.Template)?'module':id==='24768'?'service':'main';
+  if(w===1&&h===1&&(token==='rail'||token==='unknown object'&&a.Label==='铁轨'))id='rail';
+  let role=id==='rail'?'rail':['101332','100524','113751'].includes(id)?'pump':hubType[id]?'hub':a.Template==='Warehouse'?'wh':/Institution/.test(a.Template)?'fire':id==='canal'?'canal':id==='114751'?'service':/Farmfield|FactoryModuleElectric/.test(a.Template)||['8026','5464','5815'].includes(id)?(w===1&&h===1?'field':'pen'):N[id]?.kind==='农场模块'||/BuffFactoryModule/.test(a.Template)?'module':id==='24768'?'service':'main';
+  let group;
+  if(Array.isArray(a.Atlas)){
+   const [guid,tag,owner]=a.Atlas;
+   const b=typeof guid==='string'&&Object.hasOwn(B,guid)?B[guid]:null;
+   const preset=(b&&!b.custom&&b.identifier?b.identifier:'Unknown Object').toLowerCase();
+   if(token===preset&&atlasRoles.has(tag)&&(b||guid==='rail'||guid==='canal')&&
+     (guid==='rail')===(tag==='rail')&&(guid==='canal')===(tag==='canal')){
+    id=guid;role=tag;
+    if(Number.isInteger(owner)&&owner>0&&owner<=100000)group=owner
+   }
+  }
   const front=a.Direction==='Down'?Math.max(0,Math.min(60,Number(a.BlockedAreaLength)||0)):0;
   const rgb=a.Color&&[a.Color.R,a.Color.G,a.Color.B];
   const originalColor=rgb&&rgb.every(v=>Number.isInteger(v)&&v>=0&&v<256)?'#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join(''):'';
   const originalIcon=typeof a.Icon==='string'?a.Icon.slice(0,128):'';
-  put(id,x,y,role,w,h,{originalColor,originalIcon,front,rad:Math.min(100,Math.max(0,+a.Radius||B[id]?.rad||0)),label:id==='unknown'?String(a.Label||a.Identifier||'自定义建筑').slice(0,90):''});
+  put(id,x,y,role,w,h,{group,originalColor,originalIcon,front,rad:Math.min(100,Math.max(0,+a.Radius||B[id]?.rad||0)),label:String(a.Label||(id==='unknown'?a.Identifier||'自定义建筑':'')).slice(0,90)});
+  if(['Up','Right','Down','Left'].includes(a.Direction))p.b[p.b.length-1].direction=a.Direction;
  }
  const b=bounds(p);if(b.w>3000||b.h>3000)throw Error('图纸跨度超过 3000 格');
  p.focus=p.b.find(o=>o.role==='main')?.id||'';
+ const meta=doc.Atlas;
+ if(typeof meta?.focus==='string'&&p.b.some(b=>b.id===meta.focus))p.focus=meta.focus;
+ if(['旧世界','新世界','安贝沙','北极'].includes(meta?.region))p.region=meta.region;
+ if([90,180].includes(meta?.turn))p.turn=meta.turn;
  const crop=N[p.focus];
- if(crop?.kind==='农田'&&p.b.every(b=>b.role!=='main'||b.id===crop.id))for(const b of p.b)if(b.role==='field'&&B[b.id]?.identifier===B[crop.field]?.identifier)b.id=crop.field;
+ if(!meta&&crop?.kind==='农田'&&p.b.every(b=>b.role!=='main'||b.id===crop.id))for(const b of p.b)if(b.role==='field'&&B[b.id]?.identifier===B[crop.field]?.identifier)b.id=crop.field;
  return p;
 }
 const imported=root.LOCAL_AD.map(([s,d],i)=>({id:'ad'+i,name:s,doc:d,plan:parseAD(d)}));
@@ -348,7 +371,7 @@ function woodland(n,mode){
 // The straight shoreline is y=0. Access is at the top, clear water at the bottom.
 function shoreSize(n){
  const b=B[n.id],beach=n.id==='6264';
- return {w:beach?b.w:Math.min(b.w,b.h),h:beach?b.h:Math.max(b.w,b.h),front:b.clear||(n.id==='7919'?5:0)}
+ return {w:beach?Math.max(b.w,b.h):Math.min(b.w,b.h),h:beach?Math.min(b.w,b.h):Math.max(b.w,b.h),front:b.clear||(n.id==='7919'?5:0)}
 }
 function coast(n,mode){
  const {p,put,hub,road,wh}=sheet(n),{w,h,front}=shoreSize(n),isPublic=n.kind==='海滩',arctic=n.r==='北极';
@@ -426,20 +449,23 @@ function special(n){
  const river=n.kind==='河岸'||n.id==='114544',rail=['101331','1010561','118571','269840','119028','100780','5164'].includes(n.id);
  const dam=n.id==='6006',power=n.kind==='能源水利';
  const X=-Math.floor(w/2);
- put(n.id,X,0);road(-10,-1,10,-1);wh(4,-6);
+ // For slot mines the 3×3 entrance faces the road and the rock is behind it.
+ const main=put(n.id,X,0);road(-10,-1,10,-1);wh(4,-6);
+ if(n.kind==='矿场')main.direction='Down';
  if(!dam&&!power)hub(hubFor(n),-2,-5);
  if(n.r==='北极'&&n.id!=='114751')put('114751',-8,-5,'service');
  if(river||dam)p.water=h;
  if(rig){
-  const pump=n.r==='北极'?'113751':'101332';
-  for(const x of [-7,4])put(pump,x,h+1,'pump');
+  const pump={'101331':'101332','1010561':'100524','112690':'113751'}[n.id];
+  main.group=1;
+  for(const x of [-7,4])put(pump,x,h+1,'pump',3,3,{group:main.group});
   p.notes.push('示范两个采集点。先对准油田或气田放置开采模块，再调整主楼，产能按单个采集点列出。');
  }
  if(rail){
   for(let x=-10;x<=10;x++)put('rail',x,h,'rail',1,1);
-  p.notes.push('铁轨为外接示意，需接上石油港。燃料站还要用道路覆盖拖拉机车库。')
+  p.notes.push('图章包含铁轨，需接上石油港。燃料站还要用道路覆盖拖拉机车库。')
  }
- if(!rig&&!rail)p.notes.push(dam?'马诺拉水坝固定在岛屿专用坝址，色块仅标示接入位置。':river?'河岸建筑对准预设河槽，陆地一边接路。':power?'用道路向外延伸服务范围。检查供应品、仓储与覆盖高亮。':'主楼对准现有矿点，仓库布置在山体外的可建造侧。');
+ if(!rig&&!rail)p.notes.push(dam?'水坝配套，不含坝体。图章仅导出道路和仓库，坝体请在马诺拉原址分阶段建造。':river?'河岸建筑对准预设河槽，陆地一边接路。':power?'用道路向外延伸服务范围。检查供应品、仓储与覆盖高亮。':'主楼对准现有矿点，仓库布置在山体外的可建造侧。');
  p.type=rig?'资源点示意':river?'河槽示意':rail?'铁路线示意':power?'供应站示意':'矿点示意';return p
 }
 function city(n,mode){
@@ -537,5 +563,5 @@ function plan(n,mode=groveProfiles[n.id]?'grove':'dense',opts={}){
  if(n.estimate)p.notes.push('本地预设缺此尺寸，仅作位置示意。');
  return p
 }
-root.Atlas={groveProfiles,groveCards,density,shoreSize,N,B,L,cards,sources,tiers,TU,TH,AL,HM,WH,hubType,hubFor,ids,key,pos,name,title,fire,cx,cy,dist,has,touch,around,bounds,parseAD,diagnostics,plan,imported};
+root.Atlas={registerBrush,groveProfiles,groveCards,density,shoreSize,N,B,L,cards,sources,tiers,TU,TH,AL,HM,WH,hubType,hubFor,ids,key,pos,name,title,fire,cx,cy,dist,has,touch,around,bounds,parseAD,diagnostics,plan,imported};
 })(globalThis);

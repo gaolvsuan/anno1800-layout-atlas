@@ -7,6 +7,8 @@
 <title>纪元 1800 · 工会布局图册</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="atlas.css">
+<link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="workbench.css">
 <link rel="preload" as="image" href="data/art/harbour.png">
 <link rel="icon" href="seal.svg" type="image/svg+xml">
 </head>
@@ -16,12 +18,16 @@
  <nav aria-label="图册栏目">
   <button data-nav="home" class="on" data-icon="home">总览</button>
   <button data-nav="atlas" data-icon="map">布局图册</button>
+  <button data-act="blank" data-icon="edit">自由设计</button>
+  <button data-nav="reference" data-icon="book">资料库</button>
   <button data-nav="tiers" data-icon="people">阶级需求</button>
   <button data-nav="local" data-icon="album">本地藏图</button>
   <button data-nav="mine" data-icon="star">我的方案</button>
+  <button data-nav="community" data-icon="route">玩家作品</button>
  </nav>
  <div class="head-actions">
-  <button class="import" data-act="import" data-icon="upload">导入 .ad</button>
+  <button class="icon" data-act="stamps" data-icon="box" title="游戏图章" aria-label="游戏图章"></button>
+  <button class="import" data-act="import" data-icon="upload" title="导入 .ad、方案或游戏图章">导入文件</button>
   <button data-act="help" class="icon" data-icon="book" title="图册说明与来源" aria-label="图册说明与来源"></button>
  </div>
 </header>
@@ -48,10 +54,12 @@
 <section id="other" hidden></section>
 <dialog id="dialog"></dialog>
 <div id="toast" role="status" hidden></div>
-<input id="files" hidden type="file" multiple accept=".ad,.json">
+<input id="files" hidden type="file" multiple>
 <noscript>请用启用了 JavaScript 的浏览器打开图册。</noscript>
 <script src="data/CATALOG.js"></script><script src="data/LOCALES.js"></script><script src="phrases.js"></script><script src="locale.js"></script><script src="data/PICTURES.js"></script><script src="data/LOCAL_AD.js"></script>
 <script src="data/DESIGNER.js"></script><script src="data/ROTATIONS.js"></script>
-<script src="data/PASTURES.js"></script><script src="engine.js"></script><script src="farm.js"></script><script src="designer.js"></script><script src="model.js"></script><script src="examples.js"></script><script src="paint.js"></script><script src="save.js"></script><script src="home.js"></script><script src="app.js"></script>
+<script src="data/PASTURES.js"></script><script src="engine.js"></script><script src="farm.js"></script><script src="designer.js"></script><script src="model.js"></script><script src="examples.js"></script><script src="paint.js"></script><script src="save.js"></script><script src="home.js"></script>
+<script src="data/BOOK.js"></script><script src="data/BOOK_ART.js"></script><script src="data/BRUSHES.js"></script><script src="reference.js"></script>
+<script src="stamp-format.js"></script><script src="stamps.js"></script><script src="designer-desk.js"></script><script src="studio.js"></script><script src="workshop.js"></script><script src="app.js"></script>
 </body>
 </html>

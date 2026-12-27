@@ -19,7 +19,7 @@ const canvas=document.getElementById('chart'),hint=document.getElementById('hint
 let plan,diag,zoom=1,dx=0,dy=0,hover,drag,frame,transform,title,detail;
 const defaultLayers=()=>({grid:true,radius:true,icons:true,serial:false,designer:true});
 const layers=defaultLayers();
-const canStyle=p=>p.grove||p.shore||p.type==='本地图纸'||['工厂','农田','牧场'].includes(N[p.focus]?.kind);
+const canStyle=p=>p.custom||p.type==='自定义布局'||p.grove||p.shore||p.type==='本地图纸'||['工厂','农田','牧场'].includes(N[p.focus]?.kind);
 const isDesigner=(p,settings=layers)=>canStyle(p)&&settings.designer;
 const swatch=(p,role)=>isDesigner(p)?DesignerArt.fill(p,p.b.find(b=>b.role===role)||{role}):role==='road'?'#e5ca91':colors[role==='main'&&N[p.focus]?.kind==='住宅'?'house':role][1];
 function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(!canvas.closest('[hidden]')&&plan)render()})}
@@ -55,8 +55,9 @@ function render(target=canvas,W=target.clientWidth,H=target.clientHeight,exp=fal
  const c=target.getContext('2d');c.scale(ratio,ratio);
  const pad=exp?100:Math.min(44,Math.min(W,H)*.073),bh=exp?150:0,foot=exp?85:0;
  const r=(!exp&&plan.frame)||bounds(plan),spanX=W-2*pad,spanY=H-bh-foot-2*pad;
- const u=Math.min(spanX/r.w,spanY/r.h)*(exp?1:zoom),x0=(W-r.w*u)/2-r.x*u+(exp?0:dx),y0=bh+(H-bh-foot-r.h*u)/2-r.y*u+(exp?0:dy);
- if(!exp){transform={x0,y0,u,r};const stat=document.querySelector('#zoom output');if(stat)stat.textContent=Math.round(zoom*100)+'%'}
+ const fixed=exp||scene.preview;
+ const u=Math.min(spanX/r.w,spanY/r.h)*(fixed?1:zoom),x0=(W-r.w*u)/2-r.x*u+(fixed?0:dx),y0=bh+(H-bh-foot-r.h*u)/2-r.y*u+(fixed?0:dy);
+ if(!fixed){transform={x0,y0,u,r};const stat=document.querySelector('#zoom output');if(stat)stat.textContent=Math.round(zoom*100)+'%'}
  const X=x=>x0+x*u,Y=y=>y0+y*u;
  const paper=c.createRadialGradient(W/2,H/2,10,W/2,H/2,Math.max(W,H)*.8);
  paper.addColorStop(0,'#faf7e8');paper.addColorStop(.76,'#f4ecd6');paper.addColorStop(1,'#dfcda6');
@@ -101,6 +102,7 @@ function render(target=canvas,W=target.clientWidth,H=target.clientHeight,exp=fal
   }
  }
  if(!exp&&plan.ghosts)for(const b of plan.ghosts){c.fillStyle='#49877824';c.fillRect(X(b.x),Y(b.y),b.w*u,b.h*u);c.setLineDash([4,4]);c.strokeStyle='#457671';c.lineWidth=1.5;c.strokeRect(X(b.x)+1,Y(b.y)+1,b.w*u-2,b.h*u-2);c.setLineDash([])}
+ const tracks=DesignerArt.trackTiles(plan);
  let serial=0;
  for(const b of plan.b){
   const x=X(b.x),y=Y(b.y),w=u*b.w,h=u*b.h;
@@ -110,7 +112,7 @@ function render(target=canvas,W=target.clientWidth,H=target.clientHeight,exp=fal
   if(b.role==='main'&&N[b.id]?.kind==='住宅')palette=colors.house;
   if(b.role==='field'&&b.group%2)palette=['#dcd495','#c5bc77','#a09457'];
   const [light,dark,border]=palette,hub=b.role==='hub';
-  if(b.role==='rail'){c.fillStyle=border;c.fillRect(x,y+u*.09,u,u*.82);c.fillStyle=light;c.fillRect(x+u*.4,y,u*.25,u);for(const t of [.25,.65])line(x,y+t*u,x+u,y+t*u,'#312e2b',bd);continue}
+  if(b.role==='rail'){DesignerArt.track(c,b,tracks,x,y,u);continue}
   const g=c.createLinearGradient(x,y,x+w*.46,y+h);g.addColorStop(0,light);g.addColorStop(1,dark);
   c.fillStyle=g;c.fillRect(x,y,w,h);
   if(layers.grid||b.role==='field'){
@@ -161,6 +163,10 @@ function render(target=canvas,W=target.clientWidth,H=target.clientHeight,exp=fal
   c.font='38px Georgia';c.textAlign='right';c.fillText('ANNO  ·  1800',W-65,76);
   c.font='30px "Microsoft YaHei"';c.textAlign='left';c.fillText(L10n.text(detail),52,H-foot/2,W-110)
  }
+ return {x0,y0,u,r}
+}
+function preview(target,p,d,settings){
+ return render(target,target.clientWidth,target.clientHeight,false,{plan:p,diag:d,layers:settings||{...layers,grid:true},preview:true})
 }
 async function png(){
  if(isDesigner(plan))await DesignerArt.ready(plan);
@@ -211,5 +217,5 @@ function defaultSheet(id){
  const sub=[p.type,d.rect.w+' × '+d.rect.h+' 格',d.count+' 座主体',d.wh?d.wh+' 座仓库':'',d.covered!==null?'圈内 '+d.covered+'/'+d.count:'',rate,p.grove===80?'宫殿第四槽 + 干燥性林地套装':p.grove?'森林密度 -60%':p.shore?'↑ 岸侧接路　↓ 向海':'',n.estimate?'占位示意':''].filter(Boolean).join('   ·   ');
  return archiveCanvas({plan:p,diag:d,title:header,detail:sub,layers:defaultLayers()})
 }
-window.Painter={attach,reset,png,archive,defaultSheet,schedule,layers,colors,canStyle,isDesigner,swatch,zoom:f=>scale(zoom*f)};
+window.Painter={attach,reset,png,archive,defaultSheet,schedule,layers,colors,canStyle,isDesigner,swatch,preview,zoom:f=>scale(zoom*f)};
 })(Atlas);

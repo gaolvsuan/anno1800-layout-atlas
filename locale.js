@@ -10,6 +10,8 @@ const tw=s=>s.replace(/[\u3400-\u9fff]/g,ch=>traditional.get(ch)||ch)
  .replaceAll('准備','準備').replaceAll('后','後').replaceAll('後冠','后冠')
  .replaceAll('圖標','圖示').replaceAll('鼠標','滑鼠').replaceAll('文件夾','資料夾')
  .replaceAll('默認','預設').replaceAll('視頻','影片').replaceAll('支持','支援')
+ .replaceAll('游戲','遊戲').replaceAll('擴展名','副檔名').replaceAll('圖章文件','圖章檔案')
+ .replaceAll('導入','匯入').replaceAll('導出','匯出').replaceAll('當前','目前')
  .replaceAll('布局','佈局').replaceAll('復位','重設').replaceAll('顯示器','螢幕');
 const valid=code=>Object.hasOwn(languages,code);
 let lang='zh-CN';
